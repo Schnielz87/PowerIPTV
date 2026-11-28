@@ -428,7 +428,23 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
             else -> {
                 val i = info!!
                 val episodes = i.episodes[season].orEmpty()
-                LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
+                // Fernbedienung: beim Oeffnen gleich die zuletzt gesehene Folge anwaehlen (sonst Folge 1) – nicht den
+                // Zurueck-Pfeil. Kommt man aus dem Player zurueck, stellt die Fokus-Erinnerung die letzte Auswahl her.
+                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                val epFocus = remember { FocusRequester() }
+                val lastUrl = container.resume.lastEpisode(item.key)?.first
+                val targetIdx = episodes.indexOfFirst { source.episodeUrl(it) == lastUrl }.takeIf { it >= 0 } ?: 0
+                val headerItems = 3 + (if (i.plot != null) 1 else 0)
+                val memory = com.poweriptv.app.ui.components.LocalFocusMemory.current
+                var epFocusDone by remember { mutableStateOf(false) }
+                LaunchedEffect(episodes.isNotEmpty()) {
+                    if (!container.isTvDevice || epFocusDone || episodes.isEmpty() || memory?.pending != null) return@LaunchedEffect
+                    epFocusDone = true
+                    runCatching { listState.scrollToItem(headerItems + targetIdx, -120) }
+                    kotlinx.coroutines.delay(150)
+                    runCatching { epFocus.requestFocus() }
+                }
+                LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                     item {
                         Header(
                             title = item.name,
@@ -468,6 +484,7 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                                 .fillMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(10.dp))
+                                .then(if (index == targetIdx) Modifier.focusRequester(epFocus) else Modifier)
                                 .then(Modifier.focusMemory("ep_${ep.season}_${ep.episodeNum}_${ep.id}"))
                                 .tvFocus(RoundedCornerShape(10.dp), 1.02f)
                                 .background(MaterialTheme.colorScheme.surface)
