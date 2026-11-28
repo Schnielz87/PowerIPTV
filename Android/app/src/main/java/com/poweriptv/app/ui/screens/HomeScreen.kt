@@ -98,6 +98,7 @@ import com.poweriptv.app.ui.components.CastingBar
 import com.poweriptv.app.ui.components.VpnBadge
 import com.poweriptv.app.ui.components.startPlayback
 import com.poweriptv.app.ui.components.tvFocus
+import com.poweriptv.app.ui.components.onMenuKey
 import java.text.DateFormat
 import java.util.Date
 
@@ -311,11 +312,18 @@ fun HomeScreen(
                         }
                     }.take(20)
                     if (cont.isNotEmpty()) {
-                        Text("Weiterschauen", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text("Weiterschauen", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (container.isTvDevice) "   Entfernen: OK halten oder ☰" else "   Entfernen: lange drücken",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
                             items(cont, key = { "c_" + it.first.key }) { (item, progress, sub) ->
                                 Column(
                                     Modifier.width(130.dp).homeFocus("c_" + item.key).clip(RoundedCornerShape(10.dp)).tvFocus(RoundedCornerShape(10.dp))
+                                        .onMenuKey { actionsFor = item to "cont" }
                                         .combinedClickable(onLongClick = { actionsFor = item to "cont" }) {
                                             if (item.type == ContentType.MOVIE) {
                                                 // Fragt automatisch "Weiterschauen ab … / Von vorne"
@@ -380,6 +388,7 @@ fun HomeScreen(
                                             .homeFocus("r_" + type.name + "_" + item.key)
                                             .clip(RoundedCornerShape(10.dp))
                                             .tvFocus(RoundedCornerShape(10.dp))
+                                            .onMenuKey { actionsFor = item to "recent" }
                                             .combinedClickable(onLongClick = { actionsFor = item to "recent" }) {
                                                 when {
                                                     item.type == ContentType.LIVE || !source.supportsDetails -> {

@@ -192,10 +192,9 @@ fun BrowseScreen(
     // Anzahl der Titel je Kategorie (wie bei IPTV Smarters) – einmal im Hintergrund aus der Gesamtliste zaehlen
     var catCounts by remember(type) { mutableStateOf<Map<String, Int>>(emptyMap()) }
     LaunchedEffect(type, reload) {
-        val all = runCatching { allItems ?: source.items(type, null) }.getOrNull() ?: return@LaunchedEffect
-        catCounts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-            all.groupingBy { it.categoryId }.eachCount() + (CAT_ALL to all.size)
-        }
+        // Sparsam: Anbieter-Liste als Datenstrom zaehlen und klein speichern (beim naechsten Oeffnen sofort da)
+        val counts = runCatching { source.categoryCounts(type) }.getOrNull() ?: return@LaunchedEffect
+        catCounts = counts + (CAT_ALL to counts.values.sum())
     }
     val sidebarCounts = catCounts +
         (CAT_FAV to favorites.count { it.type == type }) + (CAT_RECENT to history.count { it.type == type })

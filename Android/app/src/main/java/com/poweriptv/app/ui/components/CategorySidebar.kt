@@ -35,12 +35,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.combinedClickable
@@ -156,6 +158,18 @@ fun CategorySidebar(
                 height = 36.dp,
             )
         }
+        // Fernbedienung: beim Oeffnen gleich die gewaehlte (sonst erste) Kategorie anwaehlen – nicht den Zurueck-Pfeil.
+        // Kommt man von einer Unterseite zurueck, stellt die Fokus-Erinnerung die letzte Auswahl wieder her.
+        val firstCat = remember { androidx.compose.ui.focus.FocusRequester() }
+        val focusTargetId = (selected?.takeIf { sel -> visible.any { it.id == sel } }) ?: visible.firstOrNull()?.id
+        val memory = LocalFocusMemory.current
+        var initialFocusDone by remember { mutableStateOf(false) }
+        LaunchedEffect(focusTargetId) {
+            if (initialFocusDone || focusTargetId == null || memory?.pending != null) return@LaunchedEffect
+            initialFocusDone = true
+            kotlinx.coroutines.delay(150)
+            runCatching { firstCat.requestFocus() }
+        }
         LazyColumn(Modifier.fillMaxHeight(), contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp)) {
             item { SidebarRow(Icons.Filled.Star, "Favoriten", selected == CAT_FAV, false, count = counts[CAT_FAV]) { onSelect(Category(CAT_FAV, "Favoriten")) } }
             item { SidebarRow(Icons.Filled.History, "Zuletzt gesehen", selected == CAT_RECENT, false, count = counts[CAT_RECENT]) { onSelect(Category(CAT_RECENT, "Zuletzt gesehen")) } }
@@ -172,7 +186,7 @@ fun CategorySidebar(
                 val label = if (activeLang.isNotEmpty()) stripLanguage(c.name) else c.name
                 val pinned = c.id in pinnedIds
                 val hidden = c.id in hiddenIds
-                Box {
+                Box(if (c.id == focusTargetId) Modifier.focusRequester(firstCat) else Modifier) {
                     SidebarRow(
                         if (pinned) Icons.Filled.PushPin else if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Folder,
                         label, selected == c.id, c.id in lockedIds,

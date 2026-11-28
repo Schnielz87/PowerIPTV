@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
@@ -60,9 +61,29 @@ class CachedSource(
         return fresh
     }
 
+    /** Titel je Kategorie: klein gespeichert (sofort da beim naechsten Oeffnen), bis zur naechsten Aktualisierung. */
+    override suspend fun categoryCounts(type: ContentType): Map<String, Int>? {
+        val key = "counts_${type.name}"
+        val file = File(dir, fileName(key))
+        val ser = kotlinx.serialization.builtins.MapSerializer(String.serializer(), Int.serializer())
+        countMem[key]?.let { return it }
+        withContext(Dispatchers.IO) { runCatching { json.decodeFromString(ser, file.readText()) }.getOrNull() }?.let { countMem[key] = it; return it }
+        // Gesamtliste schon im Speicher? Dann direkt zaehlen, sonst sparsam beim Anbieter zaehlen lassen
+        @Suppress("UNCHECKED_CAST")
+        val fresh = (mem["items_${type.name}_all"] as? List<ContentItem>)?.groupingBy { it.categoryId }?.eachCount()
+            ?: runCatching { inner.categoryCounts(type) }.getOrNull()
+            ?: runCatching { items(type, null).groupingBy { it.categoryId }.eachCount() }.getOrNull()
+            ?: return null
+        countMem[key] = fresh
+        withContext(Dispatchers.IO) { runCatching { file.writeText(json.encodeToString(ser, fresh)) } }
+        return fresh
+    }
+    private val countMem = ConcurrentHashMap<String, Map<String, Int>>()
+
     /** Verwirft alle gespeicherten Daten; die naechsten Zugriffe laden frisch vom Server. */
     override fun clearCache() {
         mem.clear()
+        countMem.clear()
         dir.listFiles()?.forEach { it.delete() }
         inner.clearCache()
         markRefreshed()

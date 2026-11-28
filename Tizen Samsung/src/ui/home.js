@@ -7,6 +7,7 @@ import { profiles, parental } from '../store';
 import { T } from '../sources';
 import { updates } from '../update';
 import { topbar, iconButton, imgDiv, ICON, itemCard } from './common';
+import { KEY } from '../keys';
 
 export default function home() {
   const accountLine = h('span.account-line');
@@ -51,15 +52,15 @@ export default function home() {
     if (!lib) return;
     const cont = lib.continueWatching().filter((x) => !parental.isItemBlocked(app.profile.id, x.item)).slice(0, 15);
     if (cont.length) {
-      rows.appendChild(h('div.section-title', null, 'Weiterschauen'));
-      rows.appendChild(h('div.hrow.scroll-x', null, cont.map((e) => wideCard(e))));
+      rows.appendChild(h('div.section-title', null, 'Weiterschauen', h('span.hint', null, '   Entfernen: OK halten oder rote Taste')));
+      rows.appendChild(h('div.hrow.scroll-x', null, cont.map((e) => { const c = wideCard(e); c._remove = { item: e.item, kind: 'cont' }; c._onHold = () => removeMenu(c); return c; })));
     }
     // Zuletzt gesehen – getrennt nach Live TV, Filmen und Serien (wie am Handy)
     const recent = (type) => lib.history.filter((x) => x.item.type === type && !parental.isItemBlocked(app.profile.id, x.item)).slice(0, 15);
     const live = recent(T.LIVE);
     if (live.length) {
       rows.appendChild(h('div.section-title', null, 'Live TV – zuletzt gesehen'));
-      rows.appendChild(h('div.hrow.scroll-x', null, live.map((e) => wideCard(e))));
+      rows.appendChild(h('div.hrow.scroll-x', null, live.map((e) => { const c = wideCard(e); c._remove = { item: e.item, kind: 'recent' }; c._onHold = () => removeMenu(c); return c; })));
     }
     [[T.MOVIE, 'Filme – zuletzt gesehen'], [T.SERIES, 'Serien – zuletzt gesehen']].forEach(([type, title]) => {
       const list = recent(type);
@@ -69,6 +70,8 @@ export default function home() {
         const card = itemCard(e.item, () => go('detail', { item: e.item }),
           { progress: e.duration > 0 && e.item.type === T.MOVIE ? Math.min(1, e.position / e.duration) : null });
         card.setAttribute('data-fk', 'r|' + type + '|' + (e.item.key || e.item.id || e.item.name));
+        card._remove = { item: e.item, kind: 'recent' };
+        card._onHold = () => removeMenu(card);
         return card;
       })));
     });
@@ -118,8 +121,28 @@ export default function home() {
     })).concat([{ label: '＋ Zugang hinzufügen', onSelect: () => go('profileEdit', {}) }]));
   }
 
+  /** Rote Taste oder OK lange halten auf einer Karte: einzeln aus "Weiterschauen" bzw. "Zuletzt gesehen" entfernen. */
+  function onKey(code) {
+    const f = getFocus();
+    if (code !== KEY.RED || !f || !f._remove || !app.library) return false;
+    removeMenu(f);
+    return true;
+  }
+  function removeMenu(f) {
+    if (!f || !f._remove || !app.library) return;
+    const { item, kind } = f._remove;
+    const lib = app.library;
+    choose(item.name, [
+      kind === 'cont'
+        ? { label: 'Aus „Weiterschauen“ entfernen', onSelect: () => { lib.removeContinue(item); renderRows(); toast('Aus „Weiterschauen“ entfernt'); } }
+        : { label: 'Aus „Zuletzt gesehen“ entfernen', onSelect: () => { lib.removeHistory(item); renderRows(); toast('Aus „Zuletzt gesehen“ entfernt'); } },
+      { label: lib.isFavorite(item) ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen', onSelect: () => { lib.toggleFavorite(item); toast(lib.isFavorite(item) ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt'); } },
+    ]);
+  }
+
   return {
     el,
+    onKey,
     refresh() { refreshAccount(); },
     onShow() {
       userBtn.querySelector('span:last-child').textContent = app.profile ? app.profile.name : '';

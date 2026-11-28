@@ -73,6 +73,10 @@ struct HomeView: View {
                                     Button { resume(h) } label: {
                                         ItemCard(item: h.item, progress: min(1, h.position / max(h.duration, 1))).frame(width: 120)
                                     }
+                                    // Lange druecken: einzeln entfernen
+                                    .contextMenu {
+                                        Button(role: .destructive) { lib.removeHistory(h.item) } label: { Label("Aus „Weiterschauen“ entfernen", systemImage: "xmark.circle") }
+                                    }
                                 }
                             }
                         }
@@ -84,6 +88,9 @@ struct HomeView: View {
                             HStack(spacing: 12) {
                                 ForEach(live) { h in
                                     Button { app.play([app.entry(for: h.item)]) } label: { ItemCard(item: h.item).frame(width: 140) }
+                                        .contextMenu {
+                                            Button(role: .destructive) { lib.removeHistory(h.item) } label: { Label("Aus „Zuletzt gesehen“ entfernen", systemImage: "xmark.circle") }
+                                        }
                                 }
                             }
                         }

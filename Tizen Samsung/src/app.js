@@ -256,7 +256,10 @@ function fireHold() {
   if (!h) return;
   h.fired = true;
   clearTimeout(h.timer);
-  if (h.el !== getFocus() || !h.el._item) return;
+  if (h.el !== getFocus()) return;
+  // Eigenes Lang-Druck-Menue (z.B. Startseite: aus "Weiterschauen"/"Zuletzt gesehen" entfernen)
+  if (h.el._onHold) { h.el._onHold(); return; }
+  if (!h.el._item) return;
   const page = top();
   itemMenu(h.el._item, () => {
     if (page && page.onItemChanged) page.onItemChanged(h.el._item);
@@ -284,7 +287,7 @@ export function openItemMenu(el) {
 function navKey(code) {
   if (code === KEY.ENTER && app.dialogOpen === 0) {
     const f = getFocus();
-    if (f && f._item) { startHold(f); return; }
+    if (f && (f._item || f._onHold)) { startHold(f); return; }
   }
   switch (code) {
     case KEY.LEFT: move('left'); break;

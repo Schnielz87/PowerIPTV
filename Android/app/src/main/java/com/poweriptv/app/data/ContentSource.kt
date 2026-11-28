@@ -25,4 +25,10 @@ interface ContentSource {
 
     /** Catch-up-URL fuer eine vergangene Sendung (nur wenn der Kanal ein Server-Archiv hat). */
     fun catchupUrl(item: ContentItem, start: Long, end: Long): String? = null
+
+    /**
+     * Anzahl der Titel je Kategorie-ID (fuer die Zahlen in der Kategorie-Liste). null = Quelle kann es nicht
+     * sparsam ermitteln (dann wird aus der Gesamtliste gezaehlt).
+     */
+    suspend fun categoryCounts(type: ContentType): Map<String, Int>? = null
 }

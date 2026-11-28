@@ -85,6 +85,62 @@ class XtreamSource(
         return list
     }
 
+    /**
+     * Titel je Kategorie zaehlen, ohne die riesige Gesamtliste (oft 50.000+ Eintraege, zig MB) in den Speicher zu
+     * laden: die Antwort wird als Datenstrom gelesen und nur "category_id" gezaehlt. Auf TV-Sticks reichte der
+     * Speicher fuer die komplette Liste oft nicht – dann kamen gar keine Zahlen.
+     */
+    override suspend fun categoryCounts(type: ContentType): Map<String, Int>? = withContext(Dispatchers.IO) {
+        val action = when (type) {
+            ContentType.LIVE -> "get_live_streams"
+            ContentType.MOVIE -> "get_vod_streams"
+            ContentType.SERIES -> "get_series"
+        }
+        val url = "$base/player_api.php".toHttpUrl().newBuilder()
+            .addQueryParameter("username", profile.username)
+            .addQueryParameter("password", profile.password)
+            .addQueryParameter("action", action).build()
+        runCatching {
+            http.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+                if (!resp.isSuccessful) return@use null
+                val reader = resp.body?.charStream()?.buffered(64 * 1024) ?: return@use null
+                countCategoryIds(reader).takeIf { it.isNotEmpty() }
+            }
+        }.getOrNull()
+    }
+
+    /** Zaehlt jedes Vorkommen von "category_id": <Wert> im Datenstrom (Zeichen fuer Zeichen, wenig Speicher). */
+    private fun countCategoryIds(r: java.io.Reader): Map<String, Int> {
+        val key = "\"category_id\""
+        val counts = HashMap<String, Int>()
+        var matched = 0
+        val sb = StringBuilder()
+        while (true) {
+            val c = r.read()
+            if (c < 0) break
+            val ch = c.toChar()
+            if (matched < key.length) {
+                matched = if (ch == key[matched]) matched + 1 else if (ch == key[0]) 1 else 0
+                continue
+            }
+            // Schluessel gefunden: Doppelpunkt und Leerzeichen ueberspringen, dann Wert lesen
+            if (ch == ':' || ch == ' ') continue
+            sb.setLength(0)
+            var cur = ch
+            if (cur == '"') {
+                while (true) { val n = r.read(); if (n < 0 || n.toChar() == '"') break; sb.append(n.toChar()) }
+            } else {
+                while (cur != ',' && cur != '}' && cur != ' ' && cur != ']') {
+                    sb.append(cur); val n = r.read(); if (n < 0) break; cur = n.toChar()
+                }
+            }
+            val id = sb.toString().trim()
+            if (id.isNotEmpty() && id != "null") counts[id] = (counts[id] ?: 0) + 1
+            matched = 0
+        }
+        return counts
+    }
+
     override suspend fun items(type: ContentType, categoryId: String?): List<ContentItem> {
         val cacheKey = "${type.name}:${categoryId ?: "*"}"
         itemCache[cacheKey]?.let { return it }

@@ -110,6 +110,12 @@ export class Library {
       .concat(this.history.filter((h) => this.key(h.item) !== k && !this.isExcluded(h.item))).slice(0, 150);
     storage.set(`hist.${this.pid}`, this.history);
   }
+  /** Nur aus "Weiterschauen" nehmen (Titel bleibt unter "Zuletzt gesehen"). */
+  removeContinue(item) {
+    const k = this.key(item);
+    this.history = this.history.map((h) => (this.key(h.item) === k ? Object.assign({}, h, { position: 0 }) : h));
+    storage.set(`hist.${this.pid}`, this.history);
+  }
   removeHistory(item) {
     const k = this.key(item);
     this.history = this.history.filter((h) => this.key(h.item) !== k);

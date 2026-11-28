@@ -54,6 +54,7 @@ import com.poweriptv.app.ui.components.ErrorBox
 import com.poweriptv.app.ui.components.PowerTopBar
 import com.poweriptv.app.ui.components.startPlayback
 import com.poweriptv.app.ui.components.tvFocus
+import com.poweriptv.app.ui.components.onMenuKey
 import com.poweriptv.app.ui.theme.BrandCyan
 
 /**
@@ -121,6 +122,7 @@ fun RecentScreen(
                             .clip(RoundedCornerShape(10.dp))
                             .focusMemory("r_" + item.key)
                             .tvFocus(RoundedCornerShape(10.dp))
+                            .onMenuKey { removeItem = item }
                             .combinedClickable(
                                 onClick = {
                                     if (item.type == ContentType.LIVE || !source.supportsDetails) {
