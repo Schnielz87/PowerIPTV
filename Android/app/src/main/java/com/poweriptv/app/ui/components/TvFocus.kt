@@ -42,5 +42,26 @@ fun Modifier.onMenuKey(action: () -> Unit): Modifier = this.onPreviewKeyEvent { 
     if (e.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
     val longOk = (e.key == androidx.compose.ui.input.key.Key.DirectionCenter || e.key == androidx.compose.ui.input.key.Key.Enter) &&
         e.nativeKeyEvent.repeatCount == 1
-    if (e.key == androidx.compose.ui.input.key.Key.Menu || longOk) { action(); true } else false
+    if (e.key == androidx.compose.ui.input.key.Key.Menu || longOk) {
+        // Gehaltenes OK: die weiteren OK-Signale (Wiederholung, Loslassen) duerfen im gleich geoeffneten Menue
+        // nicht den ersten Punkt ausloesen
+        if (longOk) LongPressGuard.arm()
+        action(); true
+    } else false
+}
+
+/** Schluckt OK, solange die Taste vom Lang-Druecken noch gehalten wird (bis zum Loslassen, hoechstens 2 s). */
+object LongPressGuard {
+    @Volatile private var armedAt = 0L
+    fun arm() { armedAt = System.currentTimeMillis() }
+    private fun armed() = armedAt > 0 && System.currentTimeMillis() - armedAt < 2_000
+
+    /** Auf das Menue/den Dialog legen, der durch langes OK geoeffnet wird. */
+    fun Modifier.guardHeldOk(): Modifier = this.onPreviewKeyEvent { e ->
+        val ok = e.key == androidx.compose.ui.input.key.Key.DirectionCenter || e.key == androidx.compose.ui.input.key.Key.Enter ||
+            e.key == androidx.compose.ui.input.key.Key.NumPadEnter
+        if (!ok || !armed()) return@onPreviewKeyEvent false
+        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) armedAt = 0L // losgelassen -> ab jetzt normal
+        true
+    }
 }

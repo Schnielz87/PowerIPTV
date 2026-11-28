@@ -417,9 +417,17 @@ fun ItemActionsDialog(
     if (listOpen) { AddToListDialog(container, item, onDismiss); return }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = with(LongPressGuard) { Modifier.guardHeldOk() },
         title = { Text(item.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Entfernen (Weiterschauen / Zuletzt gesehen) steht oben – dafuer wird das Menue meist geoeffnet
+                if (onRemove != null) {
+                    androidx.compose.material3.OutlinedButton(onClick = { onRemove(); onDismiss() }, modifier = btn) {
+                        Icon(androidx.compose.material.icons.Icons.Filled.Delete, null)
+                        Spacer(Modifier.width(8.dp)); Text(removeLabel ?: "Aus Liste entfernen")
+                    }
+                }
                 androidx.compose.material3.OutlinedButton(onClick = { toggleFavorite(context, container, item); onDismiss() }, modifier = btn) {
                     Icon(androidx.compose.material.icons.Icons.Filled.Favorite, null, tint = androidx.compose.ui.graphics.Color(0xFFFF5370))
                     Spacer(Modifier.width(8.dp)); Text(if (isFav) "Aus Favoriten entfernen" else "Zu Favoriten hinzufuegen")
@@ -431,12 +439,6 @@ fun ItemActionsDialog(
                 androidx.compose.material3.OutlinedButton(onClick = { shareItem(context, item); onDismiss() }, modifier = btn) {
                     Icon(androidx.compose.material.icons.Icons.Filled.Share, null)
                     Spacer(Modifier.width(8.dp)); Text("Teilen (WhatsApp & Co.)")
-                }
-                if (onRemove != null) {
-                    androidx.compose.material3.OutlinedButton(onClick = { onRemove(); onDismiss() }, modifier = btn) {
-                        Icon(androidx.compose.material.icons.Icons.Filled.Delete, null)
-                        Spacer(Modifier.width(8.dp)); Text(removeLabel ?: "Aus Liste entfernen")
-                    }
                 }
             }
         },
