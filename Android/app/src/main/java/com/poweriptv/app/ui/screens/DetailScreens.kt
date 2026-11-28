@@ -475,11 +475,15 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                                     // Lange druecken: gesehen / ungesehen umschalten
                                     container.resume.markWatched(epUrlW, !epWatched)
                                 }) {
-                                    val entries = episodes.map {
+                                    // Alle Staffeln in einer Warteschlange: nach der letzten Folge einer Staffel geht es mit
+                                    // der ersten Folge der naechsten Staffel weiter ("Naechste Folge" auch ueber Staffelgrenzen)
+                                    val all = i.episodes.toSortedMap().values.flatMap { list -> list.sortedBy { it.episodeNum } }
+                                    val entries = all.map {
                                         PlayEntry("${item.name} – S${it.season}E${it.episodeNum} ${it.title}", source.episodeUrl(it), item, live = false)
                                     }
+                                    val startAt = all.indexOfFirst { it.id == ep.id && it.season == ep.season }.takeIf { it >= 0 } ?: index
                                     container.history.add(item) // Serie im Verlauf "Zuletzt gesehen: Serien"
-                                    startPlayback(context, container, entries, index)
+                                    startPlayback(context, container, entries, startAt)
                                 }
                                 .padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically,

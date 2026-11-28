@@ -1183,7 +1183,14 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Naechster Titel der Warteschlange (fuer die Countdown-Karte). */
-    private fun nextTitle() = container.playQueue.getOrNull(container.playIndex + 1)?.title?.let { EpisodeFlow.episodeLabel(it) }.orEmpty()
+    private fun nextTitle(): String {
+        val next = container.playQueue.getOrNull(container.playIndex + 1)?.title ?: return ""
+        val label = EpisodeFlow.episodeLabel(next)
+        // Staffelwechsel deutlich machen: "Staffel 2 · S2E1 …"
+        val season = Regex("S(\\d+)E\\d+").find(next)?.groupValues?.get(1)
+        val curSeason = current()?.title?.let { Regex("S(\\d+)E\\d+").find(it)?.groupValues?.get(1) }
+        return if (season != null && curSeason != null && season != curSeason) "Staffel $season · $label" else label
+    }
 
     /** Countdown und Intro-Knopf anhand der aktuellen Position aktualisieren (alle 0,5 s). */
     private fun updateEpisodeFlow(pos: Long, dur: Long, isPlaying: Boolean) {
