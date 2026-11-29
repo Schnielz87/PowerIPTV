@@ -127,7 +127,8 @@ class EpgRepository(
             var title: String? = null
             var desc: String? = null
             var event = parser.eventType
-            while (event != XmlPullParser.END_DOCUMENT) {
+            // Fehlerhafte Stelle in der Datei (z.B. kaputtes Zeichen): bisher Gelesenes behalten statt alles zu verwerfen
+            try { while (event != XmlPullParser.END_DOCUMENT) {
                 if (event == XmlPullParser.START_TAG) {
                     when (parser.name) {
                         "channel" -> channelId = parser.getAttributeValue(null, "id")
@@ -159,6 +160,8 @@ class EpgRepository(
                     }
                 }
                 event = parser.next()
+            } } catch (e: Exception) {
+                if (programmes.isEmpty()) throw e
             }
         }
         byChannel = programmes.mapValues { (_, v) -> v.sortedBy { it.start } }

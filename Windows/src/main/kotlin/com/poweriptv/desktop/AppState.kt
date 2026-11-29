@@ -82,7 +82,10 @@ class AppState(val window: WindowState) {
     val epg = com.poweriptv.app.data.EpgRepository(
         { java.io.File(com.poweriptv.desktop.data.AppDirs.cache, "epg") },
         { com.poweriptv.desktop.data.Http },
-    ) { org.kxml2.io.KXmlParser() }
+    ) {
+        // "relaxed": unbekannte HTML-Zeichen wie &nbsp; in Anbieter-Programmdateien brechen sonst das ganze EPG ab
+        org.kxml2.io.KXmlParser().apply { setFeature("http://xmlpull.org/v1/doc/features.html#relaxed", true) }
+    }
     val reminders = com.poweriptv.desktop.data.ReminderStore()
 
     // --- Dienste wie in der Android-App (zum grossen Teil derselbe Code) ---
@@ -158,13 +161,17 @@ class AppState(val window: WindowState) {
         return shortEpgCache[item.key].orEmpty().none { now >= it.start && now < it.end }
     }
 
-    suspend fun fetchShortEpg(item: ContentItem) {
+    /** Kurz-EPG im Hintergrund holen. Laeuft unabhaengig von der Kachel weiter (wird beim Neuaufbau der Liste nicht abgebrochen). */
+    fun requestShortEpg(item: ContentItem) {
         val src = source ?: return
+        if (!needsShortEpg(item)) return
         shortEpgAt[item.key] = System.currentTimeMillis()
-        val list = shortEpgLimit.withPermit {
-            kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { src.shortEpg(item) }.getOrDefault(emptyList()) }
+        scope.launch {
+            val list = shortEpgLimit.withPermit {
+                kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { src.shortEpg(item) }.getOrDefault(emptyList()) }
+            }
+            if (source === src) shortEpgCache[item.key] = list
         }
-        shortEpgCache[item.key] = list
     }
 
     init {

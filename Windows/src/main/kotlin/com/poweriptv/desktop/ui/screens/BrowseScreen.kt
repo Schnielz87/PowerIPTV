@@ -401,7 +401,7 @@ private fun LiveGrid(app: AppState, list: List<ContentItem>, favKeys: Set<String
             ) {
                 items(list, key = { it.key }) { item ->
                     val (cur, nxt) = nowNext(app, item, now)
-                    if (cur == null && app.needsShortEpg(item, now)) LaunchedEffect(item.key) { app.fetchShortEpg(item) }
+                    if (cur == null) LaunchedEffect(item.key, now / 600_000) { app.requestShortEpg(item) }
                     ChannelCard(
                         item,
                         onClick = { if (panelWidth == 0.dp || previewKey == item.key) openFull(item) else previewKey = item.key },
