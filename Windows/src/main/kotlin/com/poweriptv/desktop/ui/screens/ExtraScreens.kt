@@ -127,7 +127,7 @@ fun RecommendationsScreen(app: AppState) {
                     Text(r.item?.name ?: r.title, style = MaterialTheme.typography.titleMedium)
                     Text(if (r.type == ContentType.SERIES) "Serie" else "Film", color = BrandCyan, style = MaterialTheme.typography.bodySmall)
                     Text(r.reason, style = MaterialTheme.typography.bodyMedium)
-                    if (r.item == null) Text("Nicht im Angebot gefunden", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                    if (r.item == null) Text("Passt auch – aber nicht bei deinem Anbieter", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

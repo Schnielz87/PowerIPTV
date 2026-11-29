@@ -77,32 +77,44 @@ class AiRecommender(
     ): List<Recommendation> = withContext(Dispatchers.IO) {
         if (!isReady()) throw IOException("KI nicht eingerichtet: Einstellungen → KI-Empfehlungen → „Mit ChatGPT anmelden“ oder API-Schlüssel.")
 
-        // Katalog (ohne kindergesicherte Kategorien)
+        // Kompletter Katalog (ohne kindergesicherte Kategorien) + Sprache je Titel (aus Titel- oder Kategorie-Praefix)
         val catalog = mutableListOf<ContentItem>()
+        val catLang = HashMap<String, String?>()
         for (type in listOf(ContentType.MOVIE, ContentType.SERIES)) {
             val cats = runCatching { source.categories(type) }.getOrDefault(emptyList())
+            cats.forEach { catLang["${type.name}|${it.id}"] = com.poweriptv.app.ui.components.categoryLanguage(it.name) }
             val locked = lockedIds(source.profile.id, type, cats)
             catalog += runCatching { source.items(type, null) }.getOrDefault(emptyList()).filterNot { it.categoryId in locked }
         }
         if (catalog.isEmpty()) throw IOException("Keine Filme oder Serien im Katalog gefunden.")
+        fun langOf(i: ContentItem): String? =
+            titleLang(i.name) ?: catLang["${i.type.name}|${i.categoryId}"]
+        // Gewuenschte Sprache: aus dem Wunsch ("auf deutsch", "englisch") – sonst Deutsch bevorzugen, wenn vorhanden
+        val w = wish.lowercase()
+        val wantLang = when {
+            Regex("""\b(englisch|english|original)""").containsMatchIn(w) -> "EN"
+            Regex("""\b(t[uü]rkisch|turkish)""").containsMatchIn(w) -> "TR"
+            else -> "DE"
+        }
+        val strictLang = Regex("""\b(deutsch|german|englisch|english|t[uü]rkisch)""").containsMatchIn(w)
+        // Index: normalisierter Titel -> alle Varianten (z.B. "Breaking Bad # DE" und "Breaking Bad # EN")
+        val index = catalog.groupBy { normalize(cleanTitle(it.name)) }.filterKeys { it.length >= 2 }
 
-        val seen = history.map { it.key }.toSet()
-        val sample = catalog.filterNot { it.key in seen }.shuffled().take(CATALOG_SAMPLE)
-
-        fun label(i: ContentItem) = "${i.name} [${if (i.type == ContentType.SERIES) "Serie" else if (i.type == ContentType.LIVE) "Live" else "Film"}]"
+        fun label(i: ContentItem) = "${cleanTitle(i.name)} [${if (i.type == ContentType.SERIES) "Serie" else "Film"}]"
+        val seen = history.map { cleanTitle(it.name) }.distinct()
         val user = buildString {
-            appendLine("Zuletzt gesehen: ${history.take(25).joinToString("; ") { label(it) }.ifBlank { "nichts" }}")
-            appendLine("Favoriten: ${favorites.take(25).joinToString("; ") { label(it) }.ifBlank { "keine" }}")
-            if (wish.isNotBlank()) appendLine("Aktueller Wunsch des Nutzers: $wish")
-            appendLine()
-            appendLine("Verfuegbarer Katalog (nur daraus waehlen):")
-            sample.forEach { appendLine("- ${label(it)}") }
+            appendLine("Zuletzt gesehen: ${history.take(30).joinToString("; ") { label(it) }.ifBlank { "nichts" }}")
+            appendLine("Favoriten: ${favorites.take(30).joinToString("; ") { label(it) }.ifBlank { "keine" }}")
+            appendLine(if (wish.isNotBlank()) "Wunsch des Nutzers: $wish" else "Kein besonderer Wunsch – empfiehl passend zum Geschmack.")
         }
         val system = """
-            Du bist ein persoenlicher Film- und Serien-Berater in einer IPTV-App.
-            Empfiehl 10 Titel, die zum Geschmack des Nutzers passen. Waehle AUSSCHLIESSLICH Titel aus dem Katalog
-            und uebernimm den Titel exakt. Begruende jede Empfehlung kurz auf Deutsch (max. 20 Woerter).
-            Antworte nur als JSON: {"recommendations":[{"title":"...","type":"movie|series","reason":"..."}]}
+            Du bist ein sehr guter Film- und Serien-Experte in einer IPTV-App (deutschsprachiger Nutzer).
+            Erfuelle den Wunsch des Nutzers genau (Thema, Genre, Stimmung, Film oder Serie). Ohne Wunsch: passend zu Verlauf und Favoriten.
+            Nenne 40 bekannte, gut bewertete, wirklich passende Titel – die wichtigsten Klassiker zuerst, dann weitere.
+            Nenne zu jedem den Originaltitel UND den deutschen Titel (falls anders), das Erscheinungsjahr und den Typ.
+            Empfiehl nichts, was der Nutzer schon gesehen hat: ${seen.take(40).joinToString("; ").ifBlank { "-" }}.
+            Begruende jeden Titel auf Deutsch in max. 18 Woertern, konkret zum Wunsch (keine Floskeln wie "auf Deutsch verfuegbar").
+            Antworte NUR als JSON: {"recommendations":[{"title":"Originaltitel","title_de":"Deutscher Titel","year":2008,"type":"movie|series","reason":"..."}]}
         """.trimIndent()
 
         val content = chat(system, user)
@@ -110,15 +122,43 @@ class AiRecommender(
             ?: throw IOException("Antwort der KI konnte nicht gelesen werden")
         val recs = (root["recommendations"] as? JsonArray).orEmpty()
 
-        val byName = catalog.associateBy { normalize(it.name) }
-        recs.mapNotNull { e ->
-            val o = e as? JsonObject ?: return@mapNotNull null
-            val title = (o["title"] as? JsonPrimitive)?.content ?: return@mapNotNull null
-            val type = if ((o["type"] as? JsonPrimitive)?.content == "series") ContentType.SERIES else ContentType.MOVIE
-            val n = normalize(title.replace(Regex("""\s*\[(Film|Serie|Live)]\s*$"""), ""))
-            val match = byName[n] ?: catalog.firstOrNull { normalize(it.name).contains(n) || n.contains(normalize(it.name)) }
-            Recommendation(title, match?.type ?: type, (o["reason"] as? JsonPrimitive)?.content.orEmpty(), match)
+        // Vorschlaege im kompletten Angebot suchen (Originaltitel, deutscher Titel; exakt, sonst Anfang/Teil)
+        fun find(names: List<String>, type: ContentType): ContentItem? {
+            val keys = names.map { normalize(cleanTitle(it)) }.filter { it.length >= 3 }.distinct()
+            var variants: List<ContentItem> = emptyList()
+            for (k in keys) { index[k]?.let { variants = it }; if (variants.isNotEmpty()) break }
+            if (variants.isEmpty()) for (k in keys.filter { it.length >= 6 }) {
+                variants = index.entries.filter { (n, _) -> n.startsWith(k) && n.length <= k.length + 6 }.flatMap { it.value }
+                if (variants.isNotEmpty()) break
+            }
+            if (variants.isEmpty()) return null
+            val ofType = variants.filter { it.type == type }.ifEmpty { variants }
+            val inLang = ofType.filter { langOf(it) == wantLang }
+            return when {
+                inLang.isNotEmpty() -> inLang.first()
+                strictLang -> null // ausdruecklich andere Sprache gewuenscht -> nicht passend
+                else -> ofType.first()
+            }
         }
+
+        val found = mutableListOf<Recommendation>()
+        val missing = mutableListOf<Recommendation>()
+        val used = HashSet<String>()
+        for (e in recs) {
+            val o = e as? JsonObject ?: continue
+            val title = (o["title"] as? JsonPrimitive)?.content ?: continue
+            val titleDe = (o["title_de"] as? JsonPrimitive)?.content
+            val type = if ((o["type"] as? JsonPrimitive)?.content == "series") ContentType.SERIES else ContentType.MOVIE
+            val reason = (o["reason"] as? JsonPrimitive)?.content.orEmpty()
+            val match = find(listOfNotNull(titleDe, title), type)
+            val shown = titleDe?.takeIf { it.isNotBlank() && it != title }?.let { "$it ($title)" } ?: title
+            if (match != null) {
+                if (used.add(match.key)) found += Recommendation(shown, match.type, reason, match)
+            } else if (missing.size < 6) missing += Recommendation(shown, type, reason, null)
+        }
+        if (found.isEmpty() && missing.isEmpty()) throw IOException("Die KI hat keine passenden Titel genannt – bitte den Wunsch anders formulieren.")
+        // Erst alles, was du schauen kannst; danach einige passende Titel, die dein Anbieter nicht hat
+        found.take(MAX_RESULTS) + missing
     }
 
     /** Das JSON-Objekt aus der Antwort (die Abo-Modelle setzen es manchmal in ```json … ```). */
@@ -166,7 +206,22 @@ class AiRecommender(
 
     companion object {
         private const val KEY_FILE = "openai_api_key"
-        private const val CATALOG_SAMPLE = 350
+        private const val MAX_RESULTS = 15
+        private val tagRegex = Regex("""(?i)(^\W*[a-z]{2,3}\s*[|:\-–]\s*)|(\s*[#|]\s*[a-z]{2,3}\b.*$)|(\s*[\[(](?:[a-z]{2,3}|\d{4}|4k|uhd|fhd|hd|sd|multi[- ]?sub|ov|omu)[\])])""")
+        private val titleLangRegex = Regex("""(?:#|\||\[)\s*([A-Za-z]{2,3})\b|^\W*([A-Za-z]{2,3})\s*[|:\-–]""")
+
+        /** Titel ohne Anbieter-Zusaetze: "DE | Breaking Bad (2008) # DE [4K]" -> "Breaking Bad". */
+        fun cleanTitle(name: String): String {
+            var t = name
+            repeat(3) { t = tagRegex.replace(t, " ") }
+            return t.replace(Regex("\\s+"), " ").trim()
+        }
+
+        /** Sprach-Kennung im Titel ("Breaking Bad # DE", "DE | ..."). */
+        private fun titleLang(name: String): String? =
+            titleLangRegex.find(name)?.let { (it.groupValues[1].ifEmpty { it.groupValues[2] }).uppercase() }
+                ?.takeIf { it in setOf("DE", "GER", "EN", "ENG", "TR", "FR", "IT", "ES", "PL", "NL", "AR", "RU") }
+                ?.let { when (it) { "GER" -> "DE"; "ENG" -> "EN"; else -> it } }
         private fun normalize(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
     }
 }

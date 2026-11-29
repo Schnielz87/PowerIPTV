@@ -143,7 +143,7 @@ fun RecommendationsScreen(
                         Column(Modifier.weight(1f)) {
                             Text(item?.name ?: r.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(r.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (item == null) Text("Nicht im Angebot gefunden", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                            if (item == null) Text("Passt auch – aber nicht bei deinem Anbieter", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             else Text(if (r.type.name == "SERIES") "Serie" else "Film", style = MaterialTheme.typography.labelSmall, color = BrandCyan)
                         }
                     }
