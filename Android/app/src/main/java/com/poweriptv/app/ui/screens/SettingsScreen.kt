@@ -556,9 +556,11 @@ private fun ChatGptLoginSection(container: AppContainer) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     // Auf Fernsehern ohne Browser geht die Anmeldung nicht (Rueckruf muss auf demselben Geraet ankommen)
-    val hasBrowser = remember {
-        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://auth.openai.com"))
-            .resolveActivity(ctx.packageManager) != null
+    // Handys/Tablets haben immer einen Browser; nur Fernseher pruefen
+    val isTv = LocalIsTv.current
+    val hasBrowser = remember(isTv) {
+        !isTv || android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://auth.openai.com"))
+            .addCategory(android.content.Intent.CATEGORY_BROWSABLE).resolveActivity(ctx.packageManager) != null
     }
     var models by remember { mutableStateOf<List<com.poweriptv.app.ai.ChatGptAuth.Model>>(emptyList()) }
     var model by remember { mutableStateOf(gpt.model) }

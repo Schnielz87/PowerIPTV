@@ -31,6 +31,12 @@
     <!-- Samsung Smart View (Bildschirmspiegelung) finden & starten -->
     <queries>
         <package android:name="com.samsung.android.smartmirroring" />
+        <!-- Android 11+: Browser sichtbar machen (fuer "Mit ChatGPT anmelden") -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 
     <application
