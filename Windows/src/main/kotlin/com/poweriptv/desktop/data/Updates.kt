@@ -91,11 +91,26 @@ class DesktopUpdates(private val scope: CoroutineScope, currentVersion: String) 
                 .onSuccess {
                     _progress.value = null
                     _status.value = "Installation wird gestartet …"
-                    runCatching { ProcessBuilder(file.absolutePath).start() }
+                    runCatching { startInstallerAfterExit(file) }
                         .onSuccess { onReadyToInstall?.invoke() }
                         .onFailure { e -> _status.value = "Installer konnte nicht gestartet werden: ${e.message}" }
                 }
                 .onFailure { _progress.value = null; _status.value = it.message ?: "Download fehlgeschlagen" }
         }
+    }
+
+    /**
+     * Installer erst starten, wenn Portiva wirklich beendet ist. Sonst ersetzt er Dateien, die noch in Benutzung sind,
+     * und die App startet danach nicht mehr ("Failed to launch JVM"). Haengt Portiva laenger als 30 s, wird es beendet.
+     */
+    private fun startInstallerAfterExit(file: File) {
+        val pid = ProcessHandle.current().pid()
+        val path = file.absolutePath.replace("'", "''")
+        val ps = "Wait-Process -Id $pid -Timeout 30 -ErrorAction SilentlyContinue; " +
+            "Stop-Process -Id $pid -Force -ErrorAction SilentlyContinue; " +
+            "Start-Sleep -Seconds 2; Start-Process -FilePath '$path'"
+        val windows = System.getProperty("os.name").orEmpty().startsWith("Windows")
+        if (windows) ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", ps).start()
+        else ProcessBuilder(file.absolutePath).start()
     }
 }

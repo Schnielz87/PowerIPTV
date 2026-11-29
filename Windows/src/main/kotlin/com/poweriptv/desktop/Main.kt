@@ -59,8 +59,15 @@ import javax.sound.sampled.AudioSystem
 
 val AppVersion: String = System.getProperty("jpackage.app-version") ?: "dev"
 
+fun main() {
+    portivaApp()
+    // Alle Hintergrund-Threads (VLC, Portiva Link, Sync) sicher beenden – sonst bleibt der Prozess haengen
+    // und ein Update-Installer kann die Programmdateien nicht sauber ersetzen ("Failed to launch JVM").
+    kotlin.system.exitProcess(0)
+}
+
 @Suppress("DEPRECATION")
-fun main() = application {
+private fun portivaApp() = application {
     val windowState = rememberWindowState(size = DpSize(1360.dp, 860.dp), position = WindowPosition(Alignment.Center))
     val app = remember { AppState(windowState) }
     val icon = painterResource("app_logo.xml")
