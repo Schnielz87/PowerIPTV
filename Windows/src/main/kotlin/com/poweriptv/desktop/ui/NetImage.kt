@@ -73,8 +73,15 @@ fun NetImage(
     placeholder: @Composable () -> Unit = {},
 ) {
     val list = urls.filterNotNull().filter { it.isNotBlank() && (it.startsWith("http") || it.startsWith("file:")) }.distinct()
+    // Reihenfolge zaehlt: das erste Bild der Liste hat Vorrang (z.B. TMDB-Szenenbild vor dem Serien-Cover).
+    // Ein bereits geladenes spaeteres Bild wird nur kurz als Platzhalter gezeigt.
     val bitmap by produceState(list.firstNotNullOfOrNull { ImageLoader.cached(it) }, list) {
-        if (value == null) value = list.firstNotNullOfOrNull { ImageLoader.load(it) }
+        val best = list.firstOrNull()?.let { ImageLoader.cached(it) }
+        if (best != null) { value = best; return@produceState }
+        for (u in list) {
+            val b = ImageLoader.load(u)
+            if (b != null) { value = b; break }
+        }
     }
     val b = bitmap
     if (b != null) Image(b, contentDescription = null, modifier = modifier, contentScale = contentScale, alignment = alignment)
