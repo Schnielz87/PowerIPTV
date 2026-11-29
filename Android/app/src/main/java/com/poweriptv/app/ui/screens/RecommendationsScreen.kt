@@ -70,7 +70,7 @@ fun RecommendationsScreen(
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var results by remember { mutableStateOf<List<Recommendation>>(emptyList()) }
-    val hasKey = remember { container.ai.hasApiKey() }
+    val hasKey = remember { container.ai.isReady() }
 
     fun load() {
         loading = true; error = null
@@ -89,8 +89,8 @@ fun RecommendationsScreen(
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
             if (!hasKey) {
                 ErrorBox(
-                    "Verbinde dein ChatGPT-Konto: Hinterlege in den Einstellungen deinen OpenAI-API-Schluessel " +
-                        "(platform.openai.com → API keys).",
+                    "Verbinde dein ChatGPT-Konto: Einstellungen → Dienste → „Mit ChatGPT anmelden“ (ChatGPT Plus/Pro) " +
+                        "oder dort einen OpenAI-API-Schluessel hinterlegen.",
                     onRetry = null,
                     modifier = Modifier.weight(1f),
                 )

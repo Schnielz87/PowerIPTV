@@ -129,7 +129,17 @@ class AppContainer(val app: Application) {
     val backup by lazy { com.poweriptv.app.data.BackupManager(app, secure, json) }
     val resume = com.poweriptv.app.data.ResumeRepository(app)
     val cast = CastManager(app)
-    val ai = AiRecommender({ http }, secure, { settings.aiModel.value }, { settings.aiBaseUrl.value }, { p, t, c -> parental.lockedIds(p, t, c) }, json)
+    /** "Mit ChatGPT anmelden" (Abo statt API-Schluessel) – Anmeldung im Browser, Rueckkehr ueber portiva://auth-done. */
+    val chatGpt = com.poweriptv.app.ai.ChatGptAuth(
+        { http }, secure, json, CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        openBrowser = { url ->
+            runCatching {
+                app.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        },
+        returnUrl = "portiva://auth-done",
+    )
+    val ai = AiRecommender({ http }, secure, { settings.aiModel.value }, { settings.aiBaseUrl.value }, { p, t, c -> parental.lockedIds(p, t, c) }, json, chatGpt)
     val ageRatings = com.poweriptv.app.data.AgeRatingRepository({ http }, secure, json)
     /** Mediatheken ARD/ZDF/Arte & Co. (MediathekView-Datenbank). */
     val mediathek = com.poweriptv.app.data.MediathekClient({ http }, json)

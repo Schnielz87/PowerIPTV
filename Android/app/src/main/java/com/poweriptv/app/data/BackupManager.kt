@@ -65,6 +65,8 @@ class BackupManager(private val context: Context, private val secure: SecureStor
                 val dir = File(context.filesDir, "secure")
                 put("secure", JsonObject(dir.listFiles { f -> f.name.endsWith(".enc") }.orEmpty().mapNotNull { f ->
                     val name = f.name.removeSuffix(".enc")
+                    // ChatGPT-Anmeldung ist an dieses Geraet gebunden -> nie in Sicherungen
+                    if (name.startsWith("chatgpt_")) return@mapNotNull null
                     secure.read(name)?.let { name to JsonPrimitive(it) }
                 }.toMap()))
                 // Lokale M3U-Dateien (bis 5 MB)

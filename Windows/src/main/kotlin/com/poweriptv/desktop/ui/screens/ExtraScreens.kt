@@ -85,9 +85,9 @@ fun RecommendationsScreen(app: AppState) {
     var results by remember { mutableStateOf<List<Recommendation>>(emptyList()) }
     Page("KI-Empfehlungen") {
         Text("Basierend auf deinem Verlauf und deinen Favoriten schlägt ChatGPT passende Filme und Serien aus deinem Angebot vor.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (!app.ai.hasApiKey()) {
+        if (!app.ai.isReady()) {
             SettingsCard {
-                Text("Verbinde dein ChatGPT-Konto: Hinterlege in den Einstellungen deinen OpenAI-API-Schlüssel (platform.openai.com → API keys).")
+                Text("Verbinde dein ChatGPT-Konto: Einstellungen → Dienste → „Mit ChatGPT anmelden“ (ChatGPT Plus/Pro) – oder dort einen OpenAI-API-Schlüssel hinterlegen.")
                 OutlinedButton(onClick = { app.navigate(Screen.Settings) }, modifier = Modifier.handCursor()) { Text("Zu den Einstellungen") }
             }
             return@Page

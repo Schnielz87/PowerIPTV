@@ -52,6 +52,22 @@
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Rueckkehr nach "Mit ChatGPT anmelden" (Browser -> portiva://auth-done) -->
+        <activity
+            android:name=".AuthReturnActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="portiva" android:host="auth-done" />
+            </intent-filter>
+        </activity>
+
         <!-- Startsymbol Handy/Tablet (adaptives Symbol). Auf Fernsehern wird es beim ersten Start abgeschaltet. -->
         <activity-alias
             android:name=".PhoneLauncher"

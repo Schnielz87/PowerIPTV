@@ -40,6 +40,7 @@ sourceSets {
                 "com/poweriptv/app/data/Mediathek.kt",
                 "com/poweriptv/app/parental/ParentalControl.kt",
                 "com/poweriptv/app/ai/AiRecommender.kt",
+                "com/poweriptv/app/ai/ChatGptAuth.kt",
                 "com/poweriptv/app/record/StreamCapture.kt",
                 "com/poweriptv/app/record/RecordingModels.kt",
                 "com/poweriptv/app/download/DownloadRepository.kt",

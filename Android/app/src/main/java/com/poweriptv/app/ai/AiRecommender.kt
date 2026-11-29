@@ -48,7 +48,14 @@ class AiRecommender(
     /** Kindergesicherte Kategorien (werden nicht empfohlen). Geteilt mit Windows/. */
     private val lockedIds: (profileId: String, type: ContentType, categories: List<Category>) -> Set<String>,
     private val json: Json,
+    /** "Mit ChatGPT anmelden" (Abo statt API-Schluessel). Hat Vorrang, wenn angemeldet. */
+    val chatGpt: ChatGptAuth? = null,
 ) {
+    /** KI nutzbar: per ChatGPT-Anmeldung oder eigenem API-Schluessel. */
+    fun isReady() = chatGpt?.signedIn == true || hasApiKey()
+    private fun usingChatGpt() = chatGpt?.signedIn == true
+    private fun modelLabel() = if (usingChatGpt()) "ChatGPT-Abo${chatGpt?.model?.let { " · $it" } ?: ""}" else model()
+
     fun apiKey(): String? = secure.read(KEY_FILE)
     fun hasApiKey() = !apiKey().isNullOrBlank()
     fun setApiKey(key: String?) = secure.write(KEY_FILE, key?.trim()?.ifBlank { null })
@@ -59,7 +66,7 @@ class AiRecommender(
             system = "Antworte nur mit einem JSON-Objekt.",
             user = "Gib {\"ok\": true} zurueck.",
         )
-        if (content.contains("ok")) "Verbindung erfolgreich (${model()})" else "Unerwartete Antwort"
+        if (content.contains("ok")) "Verbindung erfolgreich (${modelLabel()})" else "Unerwartete Antwort"
     }
 
     suspend fun recommend(
@@ -68,7 +75,7 @@ class AiRecommender(
         favorites: List<ContentItem>,
         wish: String,
     ): List<Recommendation> = withContext(Dispatchers.IO) {
-        if (!hasApiKey()) throw IOException("Kein ChatGPT-API-Schluessel hinterlegt (Einstellungen → KI-Empfehlungen).")
+        if (!isReady()) throw IOException("KI nicht eingerichtet: Einstellungen → KI-Empfehlungen → „Mit ChatGPT anmelden“ oder API-Schlüssel.")
 
         // Katalog (ohne kindergesicherte Kategorien)
         val catalog = mutableListOf<ContentItem>()
@@ -99,7 +106,7 @@ class AiRecommender(
         """.trimIndent()
 
         val content = chat(system, user)
-        val root = runCatching { json.parseToJsonElement(content).jsonObject }.getOrNull()
+        val root = runCatching { json.parseToJsonElement(jsonPart(content)).jsonObject }.getOrNull()
             ?: throw IOException("Antwort der KI konnte nicht gelesen werden")
         val recs = (root["recommendations"] as? JsonArray).orEmpty()
 
@@ -114,7 +121,16 @@ class AiRecommender(
         }
     }
 
+    /** Das JSON-Objekt aus der Antwort (die Abo-Modelle setzen es manchmal in ```json … ```). */
+    private fun jsonPart(s: String): String {
+        val a = s.indexOf('{'); val b = s.lastIndexOf('}')
+        return if (a >= 0 && b > a) s.substring(a, b + 1) else s
+    }
+
     private fun chat(system: String, user: String): String {
+        chatGpt?.takeIf { it.signedIn }?.let { gpt ->
+            return kotlinx.coroutines.runBlocking { gpt.complete(system, user) }
+        }
         val body = buildJsonObject {
             put("model", model())
             put("temperature", 0.7)

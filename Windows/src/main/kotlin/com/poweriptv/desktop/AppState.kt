@@ -95,6 +95,10 @@ class AppState(val window: WindowState) {
         { com.poweriptv.desktop.data.Http }, com.poweriptv.desktop.data.DesktopSecretStore,
         { settings.value.aiModel }, { settings.value.aiBaseUrl },
         { p, t, c -> parental.lockedIds(p, t, c) }, com.poweriptv.desktop.data.AppJson,
+        chatGpt = com.poweriptv.app.ai.ChatGptAuth(
+            { com.poweriptv.desktop.data.Http }, com.poweriptv.desktop.data.DesktopSecretStore, com.poweriptv.desktop.data.AppJson, scope,
+            openBrowser = { url -> runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(url)) } },
+        ),
     )
     val ageRatings = com.poweriptv.app.data.AgeRatingRepository({ com.poweriptv.desktop.data.Http }, com.poweriptv.desktop.data.DesktopSecretStore, com.poweriptv.desktop.data.AppJson)
     /** Mediatheken ARD/ZDF/Arte & Co. (MediathekView-Datenbank). */

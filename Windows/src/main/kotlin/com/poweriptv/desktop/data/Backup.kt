@@ -96,7 +96,7 @@ class BackupManager(
             if (includeSecrets) {
                 val secure = mutableMapOf<String, JsonElement>()
                 secure["profiles"] = JsonPrimitive(AppJson.encodeToString(ListSerializer(Profile.serializer()), profiles.profiles.value))
-                DesktopSecretStore.names().forEach { n -> DesktopSecretStore.read(n)?.let { secure[n] = JsonPrimitive(it) } }
+                DesktopSecretStore.names().filterNot { it.startsWith("chatgpt_") }.forEach { n -> DesktopSecretStore.read(n)?.let { secure[n] = JsonPrimitive(it) } }
                 put("secure", JsonObject(secure))
                 val pl = AppDirs.file("playlists")
                 put("playlists", JsonObject(pl.listFiles().orEmpty().filter { it.length() < 5_000_000 }.associate {

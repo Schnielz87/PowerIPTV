@@ -21,6 +21,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import com.poweriptv.desktop.ui.Success
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -164,6 +171,8 @@ fun SettingsScreen(app: AppState) {
                 }
                 4 -> {
                     Card("KI-Empfehlungen (ChatGPT)") {
+                        ChatGptLogin(app)
+                        Text("Oder mit eigenem OpenAI-API-Schlüssel (wird nur genutzt, wenn du nicht mit ChatGPT angemeldet bist):", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         SecretKeyEditor(
                             label = "OpenAI-API-Schlüssel", has = app.ai.hasApiKey(),
                             onSave = { app.ai.setApiKey(it) }, onTest = { app.ai.testConnection() },
@@ -264,6 +273,58 @@ private fun FolderRow(label: String, current: java.io.File, onPick: (String) -> 
 }
 
 /** Geheimer Schluessel: eingeben, verschluesselt speichern, testen, entfernen. */
+/** "Mit ChatGPT anmelden" wie in der Mathe-/Englisch-App: Anmeldung im Browser, danach laeuft die KI ueber das ChatGPT-Abo. */
+@Composable
+private fun ChatGptLogin(app: AppState) {
+    val gpt = app.ai.chatGpt ?: return
+    val st by gpt.state.collectAsState()
+    val scope = rememberCoroutineScope()
+    var models by remember { mutableStateOf<List<com.poweriptv.app.ai.ChatGptAuth.Model>>(emptyList()) }
+    var model by remember { mutableStateOf(gpt.model) }
+    var menu by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(st) {
+        if (st is com.poweriptv.app.ai.ChatGptAuth.State.SignedIn) {
+            models = runCatching { gpt.models() }.getOrDefault(emptyList())
+            if (model == null) models.firstOrNull()?.let { gpt.model = it.id; model = it.id }
+        }
+    }
+    when (val a = st) {
+        is com.poweriptv.app.ai.ChatGptAuth.State.SignedIn -> {
+            Text("✓ Mit ChatGPT angemeldet: ${a.email}", color = Success, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    OutlinedButton(onClick = { menu = true }, modifier = Modifier.handCursor()) {
+                        Text("Modell: " + (models.firstOrNull { it.id == model }?.name ?: model ?: "automatisch"))
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        models.forEach { m ->
+                            DropdownMenuItem(text = { Text(m.name) }, onClick = { gpt.model = m.id; model = m.id; menu = false })
+                        }
+                    }
+                }
+                OutlinedButton(onClick = {
+                    info = "Teste …"
+                    scope.launch { info = runCatching { app.ai.testConnection() }.getOrElse { it.message ?: "Fehler" } }
+                }, modifier = Modifier.handCursor()) { Text("Testen") }
+                TextButton(onClick = { runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI("https://chatgpt.com/settings")) } }, modifier = Modifier.handCursor()) { Text("Nutzung in ChatGPT") }
+                TextButton(onClick = { scope.launch { gpt.signOut(); info = "Abgemeldet" } }, modifier = Modifier.handCursor()) { Text("Abmelden") }
+            }
+        }
+        com.poweriptv.app.ai.ChatGptAuth.State.InProgress -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            Text("Bitte im Browser bei ChatGPT anmelden …")
+            TextButton(onClick = { gpt.cancel() }, modifier = Modifier.handCursor()) { Text("Abbrechen") }
+        }
+        else -> {
+            if (a is com.poweriptv.app.ai.ChatGptAuth.State.Error) Text(a.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = { gpt.signIn() }, modifier = Modifier.handCursor()) { Text("Mit ChatGPT anmelden") }
+            Text("Nutzt dein ChatGPT-Abo (Plus oder Pro) – kein API-Schlüssel nötig. Die Anmeldung öffnet sich im Browser; danach zurück zu Portiva.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+}
+
 @Composable
 private fun SecretKeyEditor(label: String, has: Boolean, onSave: (String?) -> Unit, onTest: suspend () -> String) {
     val scope = rememberCoroutineScope()

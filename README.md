@@ -30,7 +30,7 @@ mit **eingebautem VPN**, **Offline-Downloads** und **eigenen Favoritenlisten**.
 | **Aufnahmen (PVR)** | Sofort-Aufnahme im Player, geplante Aufnahmen aus dem EPG, mehrere parallel, laeuft im Hintergrund, auch nach Neustart |
 | **Multi-Screen** | Bis zu 4 Kanaele gleichzeitig (2er- oder 4er-Ansicht), Ton per Auswahl; zusaetzlich Bild-in-Bild |
 | **Kindersicherung** | PIN, gesperrte Kategorien, automatische Sperre fuer Erwachseneninhalte, PIN-Schutz fuer Einstellungen |
-| **KI-Empfehlungen** | ChatGPT-Anbindung (OpenAI-API-Schluessel): personalisierte Vorschlaege aus Verlauf + Favoriten, nur Titel aus deinem Angebot |
+| **KI-Empfehlungen** | ChatGPT-Anbindung (*Mit ChatGPT anmelden* ueber das Abo oder OpenAI-API-Schluessel): personalisierte Vorschlaege aus Verlauf + Favoriten, nur Titel aus deinem Angebot |
 | **Fernbedienungen** | Android TV, Fire TV, Gamepads: deutlicher Fokus-Rahmen, CH+/CH-, Zifferntasten, INFO/GUIDE/MENU, Aufnahme-/Farbtasten, Medientasten |
 | **Filme** | Poster-Raster, Detailseite (Handlung, Genre, Besetzung, Bewertung), Abspielen, Download |
 | **Serien** | Staffeln & Episoden, automatische naechste Episode, Download einzelner Episoden |
@@ -93,6 +93,10 @@ Hinweis: Solange dieses Repository **privat** ist, kann der Fire TV die Datei ni
 Alternativen: App „Send Files to TV“ (Handy → Fire TV), oder die APK auf einen eigenen Speicher/Link legen.
 
 ## KI-Empfehlungen (ChatGPT) einrichten
+
+**Einfachster Weg (Handy, Tablet, Windows):** Einstellungen → Dienste → **Mit ChatGPT anmelden** – nutzt dein ChatGPT-Plus/Pro-Abo, kein Schluessel noetig.
+
+**Alternativ mit API-Schluessel:**
 
 1. Auf https://platform.openai.com → *API keys* einen Schluessel erstellen (ein ChatGPT-Plus-Abo enthaelt **keine** API-Nutzung; die API wird separat nach Verbrauch abgerechnet)
 2. In der App: **Einstellungen → KI-Empfehlungen** → Schluessel einfuegen → *Speichern & testen*

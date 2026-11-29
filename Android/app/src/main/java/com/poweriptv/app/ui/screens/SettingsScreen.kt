@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -409,8 +410,9 @@ fun SettingsScreen(
                 }
                 4 -> {
                     SettingsSection("KI-Empfehlungen (ChatGPT)") {
+                        ChatGptLoginSection(container)
                         Text(
-                            "Verbinde dein ChatGPT/OpenAI-Konto ueber einen API-Schluessel (platform.openai.com → API keys). " +
+                            "Oder mit eigenem API-Schluessel (platform.openai.com → API keys) – wird nur genutzt, wenn du nicht mit ChatGPT angemeldet bist. " +
                                 "Uebertragen werden nur Titel aus Verlauf, Favoriten und Katalog – keine Zugangsdaten.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -544,4 +546,70 @@ private fun SettingChoice(title: String, hint: String, value: String, options: L
             Text(label)
         }
     }
+}
+
+/** "Mit ChatGPT anmelden" wie in der Mathe-/Englisch-App: Anmeldung im Browser, danach laeuft die KI ueber das ChatGPT-Abo. */
+@Composable
+private fun ChatGptLoginSection(container: AppContainer) {
+    val gpt = container.chatGpt
+    val st by gpt.state.collectAsState()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    // Auf Fernsehern ohne Browser geht die Anmeldung nicht (Rueckruf muss auf demselben Geraet ankommen)
+    val hasBrowser = remember {
+        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://auth.openai.com"))
+            .resolveActivity(ctx.packageManager) != null
+    }
+    var models by remember { mutableStateOf<List<com.poweriptv.app.ai.ChatGptAuth.Model>>(emptyList()) }
+    var model by remember { mutableStateOf(gpt.model) }
+    var menu by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(st) {
+        if (st is com.poweriptv.app.ai.ChatGptAuth.State.SignedIn) {
+            models = runCatching { gpt.models() }.getOrDefault(emptyList())
+            if (model == null) models.firstOrNull()?.let { gpt.model = it.id; model = it.id }
+        }
+    }
+    when (val a = st) {
+        is com.poweriptv.app.ai.ChatGptAuth.State.SignedIn -> {
+            Text("✓ Mit ChatGPT angemeldet: ${a.email}", color = androidx.compose.ui.graphics.Color(0xFF2EE59D), fontWeight = FontWeight.SemiBold)
+            androidx.compose.foundation.layout.Box {
+                TextButton(onClick = { menu = true }) { Text("Modell: " + (models.firstOrNull { it.id == model }?.name ?: model ?: "automatisch")) }
+                androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    models.forEach { m ->
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(m.name) }, onClick = { gpt.model = m.id; model = m.id; menu = false })
+                    }
+                }
+            }
+            Row {
+                TextButton(onClick = {
+                    info = "Teste …"
+                    scope.launch { info = runCatching { container.ai.testConnection() }.getOrElse { "Fehler: ${it.message}" } }
+                }) { Text("Testen") }
+                TextButton(onClick = { scope.launch { gpt.signOut(); info = "Abgemeldet" } }) { Text("Abmelden") }
+            }
+        }
+        com.poweriptv.app.ai.ChatGptAuth.State.InProgress -> Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.CircularProgressIndicator(Modifier.padding(end = 10.dp).size(18.dp), strokeWidth = 2.dp)
+            Text("Bitte im Browser bei ChatGPT anmelden …", Modifier.weight(1f))
+            TextButton(onClick = { gpt.cancel() }) { Text("Abbrechen") }
+        }
+        else -> {
+            if (a is com.poweriptv.app.ai.ChatGptAuth.State.Error) Text(a.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (hasBrowser) {
+                androidx.compose.material3.Button(onClick = { gpt.signIn() }, modifier = Modifier.fillMaxWidth()) { Text("Mit ChatGPT anmelden") }
+                Text(
+                    "Nutzt dein ChatGPT-Abo (Plus oder Pro) – kein API-Schluessel noetig. Die Anmeldung oeffnet sich im Browser, danach geht es automatisch zurueck zu Portiva.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                Text(
+                    "„Mit ChatGPT anmelden“ braucht einen Browser auf diesem Geraet – auf diesem Fernseher ist keiner installiert. " +
+                        "Nutze hier den API-Schluessel (per QR-Code bequem am Handy eingeben) oder die KI-Empfehlungen am Handy/PC.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+    info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
 }
