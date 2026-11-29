@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -100,6 +101,30 @@ fun DetailScreen(app: AppState, item: ContentItem) {
         }
         loading = false
     }
+    // Anbieter liefert bei allen Folgen oft dasselbe Bild (Serien-Cover) -> Szenenbilder und deutsche Beschreibungen
+    // je Folge von TMDB (nur mit TMDB-Schluessel, wie Android/Samsung). Alle Staffeln, nacheinander.
+    LaunchedEffect(item.key, series?.episodes?.keys) {
+        val si = series ?: return@LaunchedEffect
+        if (!app.ageRatings.hasApiKey()) return@LaunchedEffect
+        for (s in si.episodes.keys.sorted()) {
+            val eps = series?.episodes?.get(s).orEmpty()
+            if (eps.isEmpty()) continue
+            val tm = runCatching {
+                withContext(Dispatchers.IO) { app.ageRatings.seasonEpisodes(item.name, si.releaseDate ?: item.year?.toString(), si.tmdbId, s) }
+            }.getOrNull().orEmpty()
+            if (tm.isEmpty()) continue
+            val enriched = eps.map { ep ->
+                val t = tm[ep.episodeNum] ?: return@map ep
+                val still = t.still
+                ep.copy(
+                    image = still ?: ep.image,
+                    imageCandidates = if (still != null) listOf(still) + ep.imageCandidates.filter { it != still } else ep.imageCandidates,
+                    plot = if (ep.plot.isNullOrBlank() || com.poweriptv.app.data.AgeRatingRepository.looksEnglish(ep.plot)) t.overview ?: ep.plot else ep.plot,
+                )
+            }
+            if (enriched != eps) series = series?.let { cur -> cur.copy(episodes = cur.episodes + (s to enriched)) }
+        }
+    }
     val isFav = favorites.any { it.key == item.key }
     val backdrop = movie?.backdrop ?: series?.backdrop
     val cover = movie?.cover ?: series?.cover ?: item.logo
@@ -125,14 +150,8 @@ fun DetailScreen(app: AppState, item: ContentItem) {
     val downloads by app.downloads.entries.collectAsState()
 
     Box(Modifier.fillMaxSize()) {
-        // Hintergrundbild
-        NetImage(listOf(backdrop, cover), Modifier.fillMaxWidth().height(520.dp), alignment = Alignment.TopCenter)
-        Box(
-            Modifier.fillMaxWidth().height(520.dp).background(
-                Brush.verticalGradient(0f to Background.copy(alpha = 0.35f), 0.55f to Background.copy(alpha = 0.75f), 1f to Background),
-            ),
-        )
-        Box(Modifier.fillMaxWidth().height(520.dp).background(Brush.horizontalGradient(listOf(Background.copy(alpha = 0.9f), Color.Transparent))))
+        // Hintergrundbild wie Android-TV/Tablet: rechts oben, nach links und unten weich auslaufend
+        DetailBackdrop(backdrop)
 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp)) {
             IconButton(onClick = { app.back() }, modifier = Modifier.handCursor().background(Color.Black.copy(alpha = 0.4f), RoundedCornerShape(50))) {
@@ -187,7 +206,7 @@ fun DetailScreen(app: AppState, item: ContentItem) {
                             }
                         } else if (item.type == ContentType.SERIES) {
                             val last = history.firstOrNull { it.item.key == item.key && it.episodeId != null }
-                            val eps = series?.episodes?.values?.flatten().orEmpty()
+                            val eps = series?.episodes?.toSortedMap()?.values?.flatMap { l -> l.sortedBy { it.episodeNum } }.orEmpty()
                             val lastEp = last?.let { l -> eps.firstOrNull { it.id == l.episodeId } }
                             if (lastEp != null) {
                                 Button(onClick = { app.playEpisode(item, lastEp, eps, cover) }, modifier = Modifier.handCursor()) {
@@ -253,7 +272,8 @@ private fun EpisodeSection(app: AppState, item: ContentItem, s: SeriesInfo, cove
     if (seasons.isEmpty()) {
         Text("Keine Episoden gefunden", color = MaterialTheme.colorScheme.onSurfaceVariant); return
     }
-    val all = remember(s) { s.episodes.values.flatten() }
+    // Wiedergabe-Reihenfolge ueber alle Staffeln (nach der letzten Folge geht es mit der naechsten Staffel weiter)
+    val all = remember(s) { s.episodes.toSortedMap().values.flatMap { list -> list.sortedBy { it.episodeNum } } }
     val lastSeason = history.firstOrNull { it.item.key == item.key }?.season
     var season by remember(item.key) { mutableStateOf(lastSeason?.takeIf { it in seasons } ?: seasons.first()) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,3 +369,39 @@ fun fskColor(fsk: Int): Color = when (fsk) {
     16 -> Color(0xFF2F7FD6)
     else -> Color(0xFFD9302F)
 }
+
+
+/** Vollbild-Hintergrund wie Android: Bild rechts oben, nach links und unten weich in den Hintergrund auslaufend.
+ *  Helle Bilder werden staerker abgedunkelt, damit Titel und Beschreibung lesbar bleiben. */
+@Composable
+private fun DetailBackdrop(backdrop: String?) {
+    val url = backdrop?.takeIf { it.isNotBlank() && (it.startsWith("http") || it.startsWith("file:")) } ?: return
+    val bitmap by androidx.compose.runtime.produceState(com.poweriptv.desktop.ui.ImageLoader.cached(url), url) {
+        if (value == null) value = com.poweriptv.desktop.ui.ImageLoader.load(url)
+    }
+    val b = bitmap ?: return
+    val brightness = remember(b) { averageBrightness(b) }
+    val extra = ((brightness - 0.25f) * 1.1f).coerceIn(0f, 0.55f)
+    val bg = Background
+    val clear = Color.Transparent
+    Box(Modifier.fillMaxSize()) {
+        androidx.compose.foundation.Image(
+            b, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alignment = Alignment.TopEnd, alpha = 0.7f,
+        )
+        Box(Modifier.fillMaxSize().background(bg.copy(alpha = extra)))
+        Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(0f to bg.copy(alpha = 0.95f), 0.35f to bg.copy(alpha = 0.75f), 0.7f to bg.copy(alpha = 0.25f), 1f to clear)))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to bg.copy(alpha = 0.35f), 0.25f to clear, 0.5f to bg.copy(alpha = 0.45f), 0.8f to bg.copy(alpha = 0.9f), 1f to bg)))
+    }
+}
+
+/** Mittlere Helligkeit (0 = schwarz, 1 = weiss), grob ueber 24x24 Stichproben. */
+private fun averageBrightness(img: androidx.compose.ui.graphics.ImageBitmap): Float = runCatching {
+    val px = img.toPixelMap()
+    var sum = 0f
+    for (x in 0 until 24) for (y in 0 until 24) {
+        val c = px[(x * img.width / 24).coerceAtMost(img.width - 1), (y * img.height / 24).coerceAtMost(img.height - 1)]
+        sum += 0.299f * c.red + 0.587f * c.green + 0.114f * c.blue
+    }
+    sum / (24 * 24)
+}.getOrDefault(0.5f)
