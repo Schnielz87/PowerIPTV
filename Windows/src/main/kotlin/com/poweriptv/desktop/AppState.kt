@@ -17,6 +17,7 @@ import com.poweriptv.desktop.data.WatchEntry
 import com.poweriptv.desktop.data.createSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
@@ -177,6 +178,7 @@ class AppState(val window: WindowState) {
 
     fun activate(p: Profile) {
         profile = p
+        shortEpgCache.clear(); shortEpgAt.clear()
         val lib = LibraryStore(p.id) { item -> parental.isAdultItem(p.id, item) }.also { it.purgeHistory() }
         source = DiskCachedSource(createSource(p) { settings.value.liveFormat })
         maxConnections = null
@@ -235,6 +237,27 @@ class AppState(val window: WindowState) {
     fun reloadAfterRestore() {
         val p = profiles.profiles.value.firstOrNull { it.id == settings.value.lastProfileId } ?: profile ?: profiles.profiles.value.firstOrNull()
         p?.let { activate(it) }
+    }
+
+    // --- Kurz-EPG je Sender (Xtream get_short_epg) – fuer die Live-TV-Kacheln, wenn der Programmfuehrer den Sender nicht kennt ---
+    val shortEpgCache = androidx.compose.runtime.mutableStateMapOf<String, List<com.poweriptv.app.data.EpgEntry>>()
+    private val shortEpgAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val shortEpgLimit = kotlinx.coroutines.sync.Semaphore(4)
+
+    /** Muss das Kurz-EPG fuer diesen Sender (neu) geholt werden? Hoechstens alle 20 Minuten je Sender. */
+    fun needsShortEpg(item: ContentItem, now: Long = System.currentTimeMillis()): Boolean {
+        val at = shortEpgAt[item.key] ?: return true
+        if (now - at < 20 * 60_000L) return false
+        return shortEpgCache[item.key].orEmpty().none { now >= it.start && now < it.end }
+    }
+
+    suspend fun fetchShortEpg(item: ContentItem) {
+        val src = source ?: return
+        shortEpgAt[item.key] = System.currentTimeMillis()
+        val list = shortEpgLimit.withPermit {
+            kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { src.shortEpg(item) }.getOrDefault(emptyList()) }
+        }
+        shortEpgCache[item.key] = list
     }
 
     fun loadEpg(force: Boolean = false) {

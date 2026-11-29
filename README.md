@@ -24,7 +24,7 @@ mit **eingebautem VPN**, **Offline-Downloads** und **eigenen Favoritenlisten**.
 | **Bedienung** | Querformat (einstellbar), Kategorie-Spalte links mit Sprachfilter (DE, EN, ...) und Kategorie-Suche, Inhalte rechts |
 | **Suche & Filter** | Titelsuche ueber alle Kategorien, globale Suche (Live + Filme + Serien), Sortierung, Mindestbewertung, Jahrzehnt, Genre |
 | **Aktualisierung** | Playlist wird lokal gespeichert (schneller Start), automatische Aktualisierung alle 24 h beim Oeffnen, manuell per Button |
-| **Live TV** | Kategorien, Kanalliste mit Logos, Suche, EPG (Jetzt/Danach), Kanal vor/zurueck, Direktwahl per Zifferntasten |
+| **Live TV** | Kategorien mit Anzahl, Kanalliste mit Logos, Live-Vorschau (Android TV, Windows), Suche, EPG (Jetzt/Danach), Kanal vor/zurueck, Direktwahl per Zifferntasten |
 | **TV-Guide (EPG)** | Lueckenloses Timeline-Raster (Kanaele × Zeit), XMLTV vom Server (Xtream `xmltv.php`) oder `url-tvg`, Kanalgruppen-Filter, Jetzt-Markierung |
 | **Catch-up / Timeshift** | Live pausieren und zeitversetzt weiterschauen (lokaler Puffer), vergangene Sendungen per Server-Archiv (Xtream `tv_archive`) |
 | **Aufnahmen (PVR)** | Sofort-Aufnahme im Player, geplante Aufnahmen aus dem EPG, mehrere parallel, laeuft im Hintergrund, auch nach Neustart |

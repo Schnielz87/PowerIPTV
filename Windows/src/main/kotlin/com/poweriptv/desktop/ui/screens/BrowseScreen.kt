@@ -7,6 +7,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableLongStateOf
+import com.poweriptv.app.data.EpgEntry
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -194,6 +203,13 @@ fun BrowseScreen(app: AppState, type: ContentType) {
         baseList?.let { list -> filter.apply(list.filter { it.categoryId !in lockedIds && matchesQuery(it.name, appliedQuery) }) }
     }
     val genres = remember(baseList) { ContentFilter.genres(baseList.orEmpty()) }
+    // Anzahl je Kategorie (wie Android/Smarters) – einmal geladen, bleibt bis "Neu laden"
+    var catCounts by remember(type, app.dataVersion) { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    LaunchedEffect(type, app.dataVersion, reload) {
+        val counts = runCatching { withContext(Dispatchers.IO) { src.categoryCounts(type) } }.getOrNull() ?: return@LaunchedEffect
+        catCounts = counts + (CAT_ALL to counts.values.sum())
+    }
+    val sidebarCounts = catCounts + (CAT_FAV to favorites.count { it.type == type }) + (CAT_RECENT to history.count { it.item.type == type })
     val title = typeLabel(type)
     val selectedName = when (selected) {
         CAT_FAV -> "Favoriten"
@@ -211,6 +227,7 @@ fun BrowseScreen(app: AppState, type: ContentType) {
             onLanguage = { l -> app.settings.update { it.copy(categoryLanguage = l) } },
             onSelect = ::selectCategory,
             lockedIds = lockedIds,
+            counts = sidebarCounts,
             modifier = Modifier.width(300.dp).fillMaxHeight(),
         )
         Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp, vertical = 12.dp)) {
@@ -308,20 +325,7 @@ private fun ContentGrid(app: AppState, type: ContentType, list: List<ContentItem
     val gridState = rememberLazyGridState()
     LaunchedEffect(resetKey) { gridState.scrollToItem(0) }
     if (type == ContentType.LIVE) {
-        val epgState by app.epg.state.collectAsState()
-        LazyVerticalGrid(
-            GridCells.Adaptive(300.dp), state = gridState,
-            horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            items(list, key = { it.key }) { item ->
-                ChannelCard(
-                    item, onClick = { app.play(item, channels = list) },
-                    favorite = item.key in favKeys,
-                    subtitle = remember(item.key, epgState) { app.epg.current(item)?.let { "Jetzt: ${it.title}" } },
-                    menu = app.itemMenu(item),
-                )
-            }
-        }
+        LiveGrid(app, list, favKeys, gridState)
     } else {
         LazyVerticalGrid(
             GridCells.Adaptive(160.dp), state = gridState,
@@ -342,6 +346,171 @@ private fun ContentGrid(app: AppState, type: ContentType, list: List<ContentItem
     }
 }
 
+/** Jetzt/Danach eines Senders: Programmfuehrer (XMLTV), sonst Kurz-EPG des Anbieters. */
+private fun nowNext(app: AppState, item: ContentItem, now: Long): Pair<EpgEntry?, EpgEntry?> {
+    val xNow = runCatching { app.epg.current(item, now) }.getOrNull()?.takeIf { !it.isGap }
+    val xNext = runCatching { app.epg.next(item, now) }.getOrNull()?.takeIf { !it.isGap }
+    val short = app.shortEpgCache[item.key].orEmpty()
+    val cur = xNow?.let { EpgEntry(it.title, it.description, it.start, it.end) }
+        ?: short.firstOrNull { now >= it.start && now < it.end }
+    val nxt = xNext?.let { EpgEntry(it.title, it.description, it.start, it.end) }
+        ?: short.filter { it.start >= (cur?.end ?: now) }.minByOrNull { it.start }
+    return cur to nxt
+}
+
+private val hhmm get() = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
+
+private fun progressOf(e: EpgEntry, now: Long) = ((now - e.start).toFloat() / (e.end - e.start).coerceAtLeast(1)).coerceIn(0f, 1f)
+
+/**
+ * Live-TV wie Android TV: Kacheln mit "Jetzt" (Fortschritt) und "Danach", rechts eine Live-Vorschau.
+ * 1. Klick = Vorschau, 2. Klick (oder Doppelklick / "Vollbild") = Player.
+ */
+@Composable
+private fun LiveGrid(app: AppState, list: List<ContentItem>, favKeys: Set<String>, gridState: androidx.compose.foundation.lazy.grid.LazyGridState) {
+    @Suppress("UNUSED_VARIABLE") val epgState by app.epg.state.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    var previewKey by remember { mutableStateOf<String?>(null) }
+    val preview = list.firstOrNull { it.key == previewKey }
+    val settings = app.settings.value
+    // Ein Vorschau-Player fuer die ganze Seite; wird vor dem Vollbild gestoppt (viele Anbieter erlauben nur 1 Verbindung)
+    val ctl = remember {
+        com.poweriptv.desktop.player.PlayerController(settings.networkCaching, settings.hardwareDecoding).apply { setVolumeTo(settings.volume) }
+    }
+    DisposableEffect(Unit) { onDispose { ctl.release() } }
+    fun openFull(item: ContentItem) {
+        ctl.stop()
+        previewKey = item.key
+        app.play(item, channels = list)
+    }
+    val playerOpen = app.playing != null
+    LaunchedEffect(preview?.key, playerOpen) {
+        val item = preview
+        if (item == null || playerOpen) { ctl.stop(); return@LaunchedEffect }
+        delay(300) // schnelles Durchklicken startet nicht jeden Sender
+        val url = item.url ?: withContext(Dispatchers.IO) { runCatching { app.source?.streamUrl(item) }.getOrNull() } ?: return@LaunchedEffect
+        ctl.play(url, live = true)
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val panelWidth = if (maxWidth >= 1100.dp) 420.dp else if (maxWidth >= 760.dp) 330.dp else 0.dp
+        Row(Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                GridCells.Adaptive(300.dp), state = gridState, modifier = Modifier.weight(1f).fillMaxHeight(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                items(list, key = { it.key }) { item ->
+                    val (cur, nxt) = nowNext(app, item, now)
+                    if (cur == null && app.needsShortEpg(item, now)) LaunchedEffect(item.key) { app.fetchShortEpg(item) }
+                    ChannelCard(
+                        item,
+                        onClick = { if (panelWidth == 0.dp || previewKey == item.key) openFull(item) else previewKey = item.key },
+                        favorite = item.key in favKeys,
+                        selected = item.key == previewKey,
+                        subtitle = cur?.let { "Jetzt: ${it.title}" },
+                        epgProgress = cur?.let { progressOf(it, now) },
+                        detail = nxt?.let { "Danach: ${hhmm.format(java.util.Date(it.start))}  ${it.title}" },
+                        menu = app.itemMenu(item, listOf(MenuAction("Abspielen (Vollbild)") { openFull(item) })),
+                    )
+                }
+            }
+            if (panelWidth > 0.dp) {
+                Spacer(Modifier.width(14.dp))
+                LivePreviewPanel(
+                    app, ctl, preview, now, Modifier.width(panelWidth).fillMaxHeight(),
+                    onPlay = { preview?.let(::openFull) }, onClose = { previewKey = null },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LivePreviewPanel(
+    app: AppState,
+    ctl: com.poweriptv.desktop.player.PlayerController,
+    item: ContentItem?,
+    now: Long,
+    modifier: Modifier,
+    onPlay: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Column(modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surface).padding(12.dp)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Color.Black)
+                .then(if (item != null) Modifier.handCursor().clickable(onClick = onPlay) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (item == null) {
+                Text(
+                    "Sender anklicken für die Vorschau\n– nochmal klicken = Vollbild",
+                    color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+            } else {
+                com.poweriptv.desktop.player.VideoView(ctl, "fit", Modifier.fillMaxSize())
+                when {
+                    ctl.error != null -> Text(ctl.error!!, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(12.dp))
+                    ctl.frameCounter == 0L || ctl.buffering -> CircularProgressIndicator(Modifier.size(28.dp), color = BrandCyan, strokeWidth = 2.dp)
+                }
+                Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                    IconButton(onClick = { ctl.toggleMute() }, modifier = Modifier.handCursor()) {
+                        Icon(if (ctl.muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, if (ctl.muted) "Ton an" else "Ton aus", tint = Color.White)
+                    }
+                    IconButton(onClick = onClose, modifier = Modifier.handCursor()) { Icon(Icons.Filled.Close, "Vorschau schließen", tint = Color.White) }
+                }
+            }
+        }
+        if (item == null) return@Column
+        val (cur, nxt) = nowNext(app, item, now)
+        Spacer(Modifier.height(10.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(width = 56.dp, height = 36.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF0A1220)), contentAlignment = Alignment.Center) {
+                com.poweriptv.desktop.ui.NetImage(listOf(item.logo), Modifier.fillMaxSize().padding(3.dp), androidx.compose.ui.layout.ContentScale.Fit) {}
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                (item.number?.let { "$it  " } ?: "") + item.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (cur != null) {
+                Text("JETZT", style = MaterialTheme.typography.labelSmall, color = BrandCyan, fontWeight = FontWeight.Bold)
+                Text(cur.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                    Text(
+                        "${hhmm.format(java.util.Date(cur.start))} – ${hhmm.format(java.util.Date(cur.end))}",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Box(Modifier.padding(start = 10.dp).weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(progressOf(cur, now)).background(BrandCyan))
+                    }
+                    Text(
+                        "  noch ${((cur.end - now) / 60_000).coerceAtLeast(0)} Min.",
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                cur.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            } else {
+                Text("Für diesen Sender gibt es gerade keine Programminfos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (nxt != null) {
+                Spacer(Modifier.height(12.dp))
+                Text("DANACH", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                Text("${hhmm.format(java.util.Date(nxt.start))}  ${nxt.title}", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().handCursor()) {
+            Icon(Icons.Filled.Fullscreen, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Vollbild")
+        }
+    }
+}
+
 /** Linke Kategorie-Spalte wie in der Android-App: Sprache, Kategorie-Filter, Favoriten/Zuletzt/Alle, Anheften/Ausblenden. */
 @Composable
 private fun CategorySidebar(
@@ -355,6 +524,7 @@ private fun CategorySidebar(
     onSelect: (Category) -> Unit,
     modifier: Modifier,
     lockedIds: Set<String> = emptySet(),
+    counts: Map<String, Int> = emptyMap(),
 ) {
     val prefs = app.categoryPrefs
     val scope = "${app.profile?.id}|${type.name}"
@@ -420,9 +590,9 @@ private fun CategorySidebar(
             )
         }
         LazyColumn(Modifier.fillMaxHeight(), contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp)) {
-            item { SidebarRow(Icons.Filled.Star, "Favoriten", selected == CAT_FAV) { onSelect(Category(CAT_FAV, "Favoriten")) } }
-            item { SidebarRow(Icons.Filled.History, "Zuletzt gesehen", selected == CAT_RECENT) { onSelect(Category(CAT_RECENT, "Zuletzt gesehen")) } }
-            item { SidebarRow(Icons.Filled.Apps, "Alle", selected == CAT_ALL) { onSelect(Category(CAT_ALL, "Alle")) } }
+            item { SidebarRow(Icons.Filled.Star, "Favoriten", selected == CAT_FAV, count = counts[CAT_FAV]) { onSelect(Category(CAT_FAV, "Favoriten")) } }
+            item { SidebarRow(Icons.Filled.History, "Zuletzt gesehen", selected == CAT_RECENT, count = counts[CAT_RECENT]) { onSelect(Category(CAT_RECENT, "Zuletzt gesehen")) } }
+            item { SidebarRow(Icons.Filled.Apps, "Alle", selected == CAT_ALL, count = counts[CAT_ALL]) { onSelect(Category(CAT_ALL, "Alle")) } }
             item {
                 Text(
                     "Kategorien (${visible.size})", style = MaterialTheme.typography.labelMedium,
@@ -441,7 +611,7 @@ private fun CategorySidebar(
                 }) {
                     SidebarRow(
                         if (c.id in lockedIds) Icons.Filled.Lock else if (pinned) Icons.Filled.PushPin else if (hidden) Icons.Filled.VisibilityOff else Icons.Filled.Folder,
-                        label, selected == c.id, dimmed = hidden,
+                        label, selected == c.id, dimmed = hidden, count = counts[c.id],
                     ) { onSelect(c) }
                 }
             }
@@ -464,7 +634,7 @@ private fun CategorySidebar(
 }
 
 @Composable
-private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, dimmed: Boolean = false, onClick: () -> Unit) {
+private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, dimmed: Boolean = false, count: Int? = null, onClick: () -> Unit) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
     Row(
@@ -484,7 +654,16 @@ private fun SidebarRow(icon: ImageVector, label: String, selected: Boolean, dimm
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             color = if (selected) BrandCyan else MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
         )
+        if (count != null) {
+            Text(
+                "%,d".format(java.util.Locale.GERMANY, count), maxLines = 1,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) BrandCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp, end = 4.dp),
+            )
+        }
     }
 }
 

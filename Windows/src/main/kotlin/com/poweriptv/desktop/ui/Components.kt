@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -205,6 +206,10 @@ fun ChannelCard(
     selected: Boolean = false,
     subtitle: String? = null,
     menu: List<MenuAction> = emptyList(),
+    /** Fortschritt der laufenden Sendung (0..1) – zeigt einen duennen Balken unter "Jetzt". */
+    epgProgress: Float? = null,
+    /** Zweite Zeile, z.B. "Danach: 20:15 Tagesschau". */
+    detail: String? = null,
 ) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
@@ -233,6 +238,14 @@ fun ChannelCard(
                 )
                 subtitle?.let {
                     Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                epgProgress?.let { f ->
+                    Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(Color.White.copy(alpha = 0.18f))) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(f.coerceIn(0f, 1f)).background(BrandCyan))
+                    }
+                }
+                detail?.let {
+                    Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f), modifier = Modifier.padding(top = 2.dp))
                 }
             }
             if (favorite) Icon(Icons.Filled.Favorite, "Favorit", tint = Danger, modifier = Modifier.size(16.dp))
