@@ -136,6 +136,8 @@ class VlcPlayerActivity : ComponentActivity() {
     private var userPaused = false
     /** Ein Knopf der Leiste hat den Fokus -> Links/Rechts/OK bedienen die Knoepfe statt zu spulen. */
     private var controlFocused = false
+    /** Ein Knopf der unteren Leiste (Seitenverhaeltnis – Geschwindigkeit – Untertitel) ist angewaehlt. */
+    private var quickBarFocused = false
     private var formatBadge by mutableStateOf<String?>(null)
     /** Vorschaubilder beim Spulen (pro Titel). */
     private var scrubPreview by mutableStateOf<ScrubPreview?>(null)
@@ -384,7 +386,7 @@ class VlcPlayerActivity : ComponentActivity() {
                         ) {
                             if (!liveNow) SeekBar(Modifier)
                             // Unten: Seitenverhaeltnis – Geschwindigkeit – Untertitel
-                            Box(Modifier.fillMaxWidth().background(Color(0x99000000)).padding(bottom = 8.dp, top = 4.dp), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxWidth().onFocusChanged { quickBarFocused = it.hasFocus }.background(Color(0x99000000)).padding(bottom = 8.dp, top = 4.dp), contentAlignment = Alignment.Center) {
                                 PlayerQuickBar(
                                     formatLabel = scale.short,
                                     speedLabel = if (liveNow) null else runCatching { mediaPlayer.rate }.getOrDefault(1f).let { if (it == 1f) "1×" else "${it.toString().removeSuffix(".0")}×" },
@@ -459,7 +461,7 @@ class VlcPlayerActivity : ComponentActivity() {
                 delay(500)
                 val idle = System.currentTimeMillis() - maxOf(lastInteraction, pendingSeekAt) > 5000
                 val busy = userPaused || dragging != null || showFormatDialog || showRecordDialog || error != null || castDialogOpen || showSendDialog
-                if (idle && !busy) { showOverlay = false; controlFocused = false; zapInfo = false }
+                if (idle && !busy) { showOverlay = false; controlFocused = false; quickBarFocused = false; zapInfo = false }
             }
         }
         val live = current()?.live == true
@@ -1368,12 +1370,12 @@ class VlcPlayerActivity : ComponentActivity() {
             val step = seekStep
             when (event.keyCode) {
                 // Links/Rechts spulen – ausser ein Knopf der Leiste ist angewaehlt (dann normal navigieren)
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (!(showOverlay && controlFocused)) { seekBy(-step); return true }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!(showOverlay && controlFocused)) { seekBy(step); return true }
+                KeyEvent.KEYCODE_DPAD_LEFT -> if (!(showOverlay && (controlFocused || quickBarFocused))) { seekBy(-step); return true }
+                KeyEvent.KEYCODE_DPAD_RIGHT -> if (!(showOverlay && (controlFocused || quickBarFocused))) { seekBy(step); return true }
                 KeyEvent.KEYCODE_MEDIA_REWIND -> { seekBy(-step); return true }
                 KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> { seekBy(step); return true }
                 // OK: Leiste einblenden, zweites OK = Pause/Weiter
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> if (!(showOverlay && controlFocused)) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_BUTTON_A -> if (!(showOverlay && (controlFocused || quickBarFocused))) {
                     if (!showOverlay) showOverlay = true else togglePause()
                     return true
                 }
