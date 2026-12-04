@@ -632,6 +632,7 @@ class VlcPlayerActivity : ComponentActivity() {
     private var lastTick = -1L
     private var stallSince = 0L
     @Volatile private var lastBufPct = -1f
+    private var rebufLogAt = 0L
     @Volatile private var lastBufAt = 0L
     private var recoveries = 0
     private var lastRecoveryAt = 0L
@@ -646,6 +647,11 @@ class VlcPlayerActivity : ComponentActivity() {
         when (event.type) {
             MediaPlayer.Event.Opening -> com.poweriptv.app.util.DiagLog.log("VLC", "Verbinde … ($since ms)")
             MediaPlayer.Event.Buffering -> {
+                // Nachladen waehrend der Wiedergabe (Netz/Anbieter zu langsam) – hoechstens alle 10 s ins Protokoll
+                if (vlcPlayingLogged && event.buffering < 100f) {
+                    val now = System.currentTimeMillis()
+                    if (now - rebufLogAt > 10_000) { rebufLogAt = now; com.poweriptv.app.util.DiagLog.log("VLC", "Lädt nach (Puffer ${event.buffering.toInt()} %) – Netz/Anbieter kommt nicht hinterher") }
+                }
                 val step = (event.buffering / 25f).toInt()
                 if (step != vlcBufferLogged && !vlcPlayingLogged) { vlcBufferLogged = step; com.poweriptv.app.util.DiagLog.log("VLC", "Puffer ${event.buffering.toInt()} % ($since ms)") }
             }
@@ -655,13 +661,16 @@ class VlcPlayerActivity : ComponentActivity() {
                     val m = mediaPlayer.media
                     (0 until (m?.trackCount ?: 0)).mapNotNull { i ->
                         when (val t = m?.getTrack(i)) {
-                            is org.videolan.libvlc.interfaces.IMedia.VideoTrack -> "Bild ${t.codec} ${t.width}x${t.height}"
+                            is org.videolan.libvlc.interfaces.IMedia.VideoTrack -> "Bild ${t.codec} ${t.width}x${t.height}" +
+                                (if (t.frameRateDen > 0) " %.2f fps".format(java.util.Locale.US, t.frameRateNum.toDouble() / t.frameRateDen) else "")
                             is org.videolan.libvlc.interfaces.IMedia.AudioTrack -> "Ton ${t.codec} ${t.channels}ch"
                             else -> null
                         }
                     }.joinToString(", ")
                 }.getOrDefault("")
-                com.poweriptv.app.util.DiagLog.log("VLC", "Spielt nach $since ms" + if (tracks.isNotBlank()) " – $tracks" else "")
+                val hz = runCatching { @Suppress("DEPRECATION") windowManager.defaultDisplay.refreshRate }.getOrDefault(0f)
+                com.poweriptv.app.util.DiagLog.log("VLC", "Spielt nach $since ms" + (if (tracks.isNotBlank()) " – $tracks" else "") +
+                    " · Fernseher ${"%.2f".format(java.util.Locale.US, hz)} Hz · VLC-Modus ${if (container.vlcFastMode()) "Schnell" else "Qualität"}")
             }
             MediaPlayer.Event.Vout -> com.poweriptv.app.util.DiagLog.log("VLC", "Bildausgaben: ${event.voutCount} ($since ms)")
             MediaPlayer.Event.EncounteredError -> com.poweriptv.app.util.DiagLog.log("VLC", "Fehler beim Abspielen ($since ms)")
