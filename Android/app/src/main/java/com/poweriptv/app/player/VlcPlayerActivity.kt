@@ -1015,7 +1015,9 @@ class VlcPlayerActivity : ComponentActivity() {
                 addOption(":clock-jitter=0")
                 addOption(":clock-synchro=0")
             } else {
-                addOption(":network-caching=1500") // kurz vorpuffern -> Filme starten schneller
+                // 6 s Vorrat: schwankt der Anbieter (abends oft), laeuft der Film weiter statt einzufrieren.
+                // (Vorher 1,5 s – das Protokoll zeigte Standbilder mit leerem Puffer.) Start dauert dafuer etwas laenger.
+                addOption(":network-caching=6000")
                 addOption(":input-fast-seek") // Spulen: naechstes Schluesselbild statt exakt -> deutlich schneller
             }
             // Bricht die Verbindung ab (z.B. beim Spulen), automatisch an derselben Stelle neu verbinden
