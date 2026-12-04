@@ -757,7 +757,10 @@ class VlcPlayerActivity : ComponentActivity() {
             val kbps = ((read - qRead).coerceAtLeast(0) * 8 / 5 / 1000)
             val hw = !(softwareVod && !e.live)
             val now = System.currentTimeMillis()
-            if (now - qLogAt > 60_000 || dl > 10) {
+            // Normalwerte nur 1x pro Minute (sonst ist das Protokoll in Minuten voll); auffaellige Werte (> 30 % verworfen
+            // oder fast keine Bilder mehr) hoechstens alle 15 s
+            val bad = (dl + ds > 0 && dl * 10 > (dl + ds) * 3) || ds < 25
+            if (now - qLogAt > 60_000 || (bad && now - qLogAt > 15_000)) {
                 qLogAt = now
                 com.poweriptv.app.util.DiagLog.log("VLC", "Wiedergabe: ${ds / 5} Bilder/s, verworfen $dl, Daten $kbps kbit/s · ${if (hw) "Hardware" else "Software"}")
             }

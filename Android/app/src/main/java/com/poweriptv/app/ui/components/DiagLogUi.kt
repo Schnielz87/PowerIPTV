@@ -39,7 +39,8 @@ fun ColumnScope.DiagLogSection() {
     val btn = Modifier.tvFocus(RoundedCornerShape(50), 1.06f)
     Text(
         "Wenn etwas nicht klappt (z.B. ein Film lädt lange oder bleibt hängen): direkt danach hier „Als QR-Code“ wählen, " +
-            "mit der Handy-Kamera scannen und den Text an den Support schicken. Enthält Player-Ereignisse, Fehler und Abstürze – " +
+            "mit der Handy-Kamera scannen und den Text an den Support schicken. Hier steht alles, was beim Abspielen passiert – " +
+            "auch wenn alles in Ordnung ist (die Seitenzahl ist die Menge, nicht die Zahl der Fehler). " +
             "Benutzername und Passwort werden nie mitgeschrieben.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -52,7 +53,7 @@ fun ColumnScope.DiagLogSection() {
 
     if (show) AlertDialog(
         onDismissRequest = { show = false },
-        title = { Text("Fehlerprotokoll") },
+        title = { Text("Protokoll für die Fehlersuche") },
         text = {
             // Die letzten 45 Ereignisse – passt auf einen Fernseher und laesst sich abfotografieren
             Text(
@@ -68,7 +69,7 @@ fun ColumnScope.DiagLogSection() {
         var page by remember { mutableIntStateOf(0) }
         AlertDialog(
             onDismissRequest = { qr = false },
-            title = { Text("Fehlerprotokoll · Seite ${page + 1}/${pages.size}") },
+            title = { Text("Protokoll · Seite ${page + 1}/${pages.size}") },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     QrImage(pages[page], Modifier.widthIn(max = 380.dp).fillMaxWidth())
