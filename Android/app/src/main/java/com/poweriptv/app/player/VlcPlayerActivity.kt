@@ -722,8 +722,16 @@ class VlcPlayerActivity : ComponentActivity() {
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ initial = false }, 1000)
     }
 
+    /** Laeuft der aktuelle Film/die aktuelle Folge mit Software-Decoder? (frueher galt das fuer ALLE folgenden Titel) */
+    private val softwareVod: Boolean get() = current()?.let { !it.live && it.url == softwareUrl } == true
+
     // ---------- Ruckeln erkennen (verworfene Bilder) ----------
+    /** Verwurf-Anteil des Hardware-Decoders vor dem Wechsel (zum Vergleich mit dem Software-Decoder). */
+    private var hwLossRatio = -1f
+    private var swChecks = 0
+    private var swLossSum = 0f
     private var qTick = 0
+    private var playStartedAt = 0L
     private var qLost = -1
     private var qShown = 0
     private var qRead = 0L
@@ -751,11 +759,39 @@ class VlcPlayerActivity : ComponentActivity() {
                 qLogAt = now
                 com.poweriptv.app.util.DiagLog.log("VLC", "Wiedergabe: ${ds / 5} Bilder/s, verworfen $dl, Daten $kbps kbit/s · ${if (hw) "Hardware" else "Software"}")
             }
-            // Viele verworfene Bilder (> ~15 %) zwei Mal hintereinander -> Decoder kommt nicht mit
-            if (!e.live && hw && dl > 12 && dl * 6 > ds) qBad++ else qBad = 0
-            if (qBad >= 2) {
+            val ratio = if (dl + ds > 0) dl.toFloat() / (dl + ds) else 0f
+            // Die ersten 20 s nach Start oder Spulen zaehlen nicht (Decoder laeuft erst an)
+            val settling = now - playStartedAt < 20_000 || now - pendingSeekAt < 20_000
+            // Software-Decoder laeuft: ist er wirklich besser? Sonst zurueck zum Hardware-Decoder und bei diesem Titel bleiben
+            if (!e.live && !hw && hwLossRatio >= 0f && !settling) {
+                swChecks++; swLossSum += ratio
+                if (swChecks >= 3) {
+                    val sw = swLossSum / swChecks
+                    if (sw > hwLossRatio * 0.8f) {
+                        val hwr = hwLossRatio
+                        hardwareOnly += e.url
+                        softwareUrl = null
+                        hwLossRatio = -1f
+                        lastRecoveryAt = now
+                        val target = runCatching { mediaPlayer.time }.getOrDefault(position).coerceAtLeast(0)
+                        if (target > 0 && length > 0) container.resume.save(e.url, target, length)
+                        toast = "Software-Dekodierung ist hier schlechter – zurück zum Hardware-Decoder …"
+                        com.poweriptv.app.util.DiagLog.log("VLC", "Software-Decoder schlechter (${(sw * 100).toInt()} % verworfen statt ${(hwr * 100).toInt()} %) – zurück zu Hardware bei ${target / 1000} s")
+                        qLost = -1
+                        play(container.playIndex)
+                        return
+                    }
+                    hwLossRatio = -1f // Software ist besser -> so lassen
+                }
+            }
+            // Viele verworfene Bilder (> 40 %) drei Mal hintereinander -> Decoder kommt nicht mit.
+            // (Auch bei fluessigem Bild verwirft z.B. der Fire TV Stick 4K 10-20 % – das ist normal.)
+            if (!e.live && hw && !settling && e.url !in hardwareOnly && dl > 12 && ratio > 0.4f) qBad++ else qBad = 0
+            if (qBad >= 3) {
                 qBad = 0
-                softwareVod = true
+                hwLossRatio = ratio
+                swChecks = 0; swLossSum = 0f
+                softwareUrl = e.url
                 lastRecoveryAt = now
                 val target = runCatching { mediaPlayer.time }.getOrDefault(position).coerceAtLeast(0)
                 if (target > 0 && length > 0) container.resume.save(e.url, target, length)
@@ -794,9 +830,10 @@ class VlcPlayerActivity : ComponentActivity() {
         if (now - stallSince < limit) return
         stallSince = 0L
         if (now - lastRecoveryAt > 120_000L) recoveries = 0
-        if (!e.live && !softwareVod && !starting) {
+        if (!e.live && !softwareVod && !starting && e.url !in hardwareOnly) {
             // Haenger bei Filmen/Serien kommen auf TV-Sticks oft vom Hardware-Decoder -> ohne ihn neu starten
-            softwareVod = true
+            softwareUrl = e.url
+            hwLossRatio = -1f
             lastRecoveryAt = now
             val target = (if (pendingSeek > 0 && now - pendingSeekAt < 30_000) pendingSeek else lastTick).coerceAtLeast(0)
             if (target > 0 && length > 0) container.resume.save(e.url, target, length)
@@ -930,7 +967,7 @@ class VlcPlayerActivity : ComponentActivity() {
         val entry = queue[container.playIndex]
         if (!rescuing) rescue.reset()
         lastTick = -1L; stallSince = 0L // neuer Start -> Start-Wartezeit gilt wieder
-        qLost = -1; qBad = 0
+        qLost = -1; qBad = 0; playStartedAt = System.currentTimeMillis()
         title = entry.title
         error = null
         buffering = true
@@ -1465,8 +1502,10 @@ class VlcPlayerActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_INFO = "info"
-        /** Filme/Serien in VLC ohne Hardware-Decoder (nach einem Haenger, gilt bis die App geschlossen wird). */
-        @Volatile var softwareVod = false
+        /** Titel (Adresse), der in VLC ohne Hardware-Decoder laeuft (nach Haenger/Ruckeln). Gilt nur fuer diesen Titel. */
+        @Volatile var softwareUrl: String? = null
+        /** Titel, bei denen der Software-Decoder schlechter lief als der Hardware-Decoder -> nie wieder umschalten. */
+        val hardwareOnly: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
         private var active: java.lang.ref.WeakReference<VlcPlayerActivity>? = null
 
         fun closeActive() {
