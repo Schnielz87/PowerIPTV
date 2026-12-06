@@ -204,6 +204,8 @@ class AppState(val window: WindowState) {
         }
         // Unterbrochene Downloads weiterlaufen lassen
         if (downloads.nextQueued() != null) startDownloadWorker()
+        // Favoriten, Listen und Weiterschauen automatisch mit anderen Geraeten abgleichen
+        startAutoSync()
         val last = settings.value.lastProfileId
         val p = profiles.profiles.value.firstOrNull { it.id == last } ?: profiles.profiles.value.firstOrNull()
         if (p != null) activate(p) else stack[0] = Screen.Profiles
@@ -388,8 +390,23 @@ class AppState(val window: WindowState) {
         return com.poweriptv.app.link.SyncReply(true, merged, deviceName(), tmdb = ageRatings.apiKey()?.takeIf { it.isNotBlank() && it.length <= 40 })
     }
 
+    @Volatile private var lastSyncChanges = 0
+
+    /** Automatisch abgleichen: kurz nach dem Start und dann alle 10 Minuten (still, Meldung nur bei Aenderungen). */
+    private fun startAutoSync() {
+        scope.launch(Dispatchers.IO) {
+            kotlinx.coroutines.delay(20_000)
+            while (true) {
+                val msg = runCatching { syncAll() }.getOrNull()
+                if (msg != null && lastSyncChanges > 0) syncNotice = msg.lineSequence().take(2).joinToString(" ")
+                kotlinx.coroutines.delay(10 * 60_000L)
+            }
+        }
+    }
+
     /** Mit allen Geraeten im Heimnetz abgleichen (blockierend). Liefert die Meldung fuer die Oberflaeche. */
     fun syncAll(progress: (String) -> Unit = {}): String {
+        lastSyncChanges = 0
         val p = profile ?: return "Kein Zugang ausgewählt"
         if (!canSync(p)) return "Mit einer lokalen M3U-Datei ist kein Abgleich möglich."
         progress("Suche Geräte im Heimnetz …")
@@ -419,6 +436,7 @@ class AppState(val window: WindowState) {
                 else -> failed += reply.error ?: d.name
             }
         }
+        lastSyncChanges = added + removed
         return buildString {
             if (done.isEmpty()) append("Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und Portiva geöffnet sein.")
             else {

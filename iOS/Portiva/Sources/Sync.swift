@@ -218,7 +218,20 @@ enum SyncCore {
         let cutoff = nowMs() - tombstoneMs
         var order: [String] = []
         var lists: [String: SyncList] = [:]
-        for l in a.lists + b.lists {
+        // Gleichnamige Listen sind dieselbe Liste (auf jedem Geraet einzeln angelegt -> andere Kennung).
+        // Gemeinsame Kennung = die kleinste – genau wie in der Android-/Windows-App.
+        func nameKey(_ l: SyncList) -> String { l.name.trimmingCharacters(in: .whitespaces).lowercased() }
+        var canon: [String: String] = [:]
+        for l in a.lists + b.lists where !l.del && l.id != defaultList && !nameKey(l).isEmpty {
+            let n = nameKey(l)
+            if let c = canon[n], c <= l.id { continue }
+            canon[n] = l.id
+        }
+        func remap(_ l: SyncList) -> SyncList {
+            guard !l.del, l.id != defaultList, let id = canon[nameKey(l)], id != l.id else { return l }
+            var c = l; c.id = id; return c
+        }
+        for l in (a.lists + b.lists).map(remap) {
             if let cur = lists[l.id] {
                 var head = newer(l.ts, l.del, cur.ts, cur.del) ? l : cur
                 head.items = mergeEntries(cur.items, l.items)

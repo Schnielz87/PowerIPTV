@@ -109,8 +109,22 @@ function mergeEntries(a, b) {
 
 export function merge(a, b) {
   const cutoff = Date.now() - TOMBSTONE_MS;
+  // Gleichnamige Listen sind dieselbe Liste (auf jedem Geraet einzeln angelegt -> andere Kennung).
+  // Gemeinsame Kennung = die kleinste – genau wie in der Android-/Windows-App.
+  const all = (a.lists || []).concat(b.lists || []);
+  const byName = new Map();
+  all.filter((l) => !l.del && l.id !== DEFAULT_LIST && (l.name || '').trim()).forEach((l) => {
+    const n = l.name.trim().toLowerCase();
+    const c = byName.get(n);
+    if (c === undefined || l.id < c) byName.set(n, l.id);
+  });
+  const remap = (l) => {
+    if (l.del || l.id === DEFAULT_LIST || !(l.name || '').trim()) return l;
+    const id = byName.get(l.name.trim().toLowerCase());
+    return id && id !== l.id ? Object.assign({}, l, { id }) : l;
+  };
   const lists = new Map();
-  (a.lists || []).concat(b.lists || []).forEach((l) => {
+  (a.lists || []).map(remap).concat((b.lists || []).map(remap)).forEach((l) => {
     const cur = lists.get(l.id);
     if (!cur) lists.set(l.id, l);
     else {

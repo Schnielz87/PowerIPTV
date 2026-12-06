@@ -150,8 +150,17 @@ object SyncCore {
     /** Zwei Staende zusammenfuehren (Reihenfolge egal: merge(a, b) == merge(b, a) inhaltlich). */
     fun merge(a: SyncData, b: SyncData, now: Long = System.currentTimeMillis()): SyncData {
         val cutoff = now - TOMBSTONE_DAYS * 86_400_000L
+        // Gleichnamige Listen sind dieselbe Liste: auf jedem Geraet einzeln angelegte "Filme"/"Serien" bekommen
+        // unterschiedliche Kennungen – sonst stuenden sie nach dem Abgleich doppelt da bzw. wuerden nicht zusammengefuehrt.
+        // Gemeinsame Kennung = die kleinste (auf allen Geraeten gleich, egal wer abgleicht).
+        val canon: Map<String, String> = (a.lists + b.lists)
+            .filter { !it.del && it.id != DEFAULT_LIST_ID && it.name.isNotBlank() }
+            .groupBy { it.name.trim().lowercase() }
+            .flatMap { (_, same) -> val id = same.minOf { it.id }; same.map { it.id to id } }
+            .toMap()
+        fun remap(l: SyncList) = canon[l.id]?.takeIf { it != l.id }?.let { l.copy(id = it) } ?: l
         val lists = LinkedHashMap<String, SyncList>()
-        (a.lists + b.lists).forEach { l ->
+        (a.lists.map(::remap) + b.lists.map(::remap)).forEach { l ->
             val cur = lists[l.id]
             lists[l.id] = if (cur == null) l else {
                 val head = if (newer(l.ts, l.del, cur.ts, cur.del)) l else cur

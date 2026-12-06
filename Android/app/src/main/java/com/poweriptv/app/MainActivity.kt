@@ -80,6 +80,12 @@ class MainActivity : ComponentActivity() {
         com.poweriptv.app.ui.components.startPlayback(this, container, listOf(com.poweriptv.app.PlayEntry(title, url, null, live = true)), 0)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Favoriten, Listen und Weiterschauen still mit anderen Geraeten im Heimnetz abgleichen (max. alle 5 min)
+        runCatching { container.sync.autoSync() }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         handlePlayIntent(intent)

@@ -118,8 +118,33 @@ class SyncManager(private val c: AppContainer) {
         return SyncReply(true, merged, c.deviceName(), tmdb = c.ageRatings.apiKey()?.takeIf { it.isNotBlank() && it.length <= 40 })
     }
 
+    /** Aenderungen beim letzten Abgleich (neu/aktualisiert + entfernt). */
+    @Volatile var lastChanges = 0
+        private set
+    @Volatile private var lastAuto = 0L
+
+    /**
+     * Automatisch abgleichen (beim Oeffnen/Zurueckkehren in die App, hoechstens alle 5 Minuten), damit die Geraete
+     * auch ohne Knopfdruck auf demselben Stand sind – sobald zwei Geraete gleichzeitig an sind. Still; nur wenn sich
+     * etwas geaendert hat, kommt eine kurze Meldung.
+     */
+    fun autoSync() {
+        val p = c.source?.profile ?: return
+        if (!canSync(p)) return
+        val now = System.currentTimeMillis()
+        if (now - lastAuto < 5 * 60_000L) return
+        lastAuto = now
+        Thread {
+            val msg = runCatching { syncAll(p) }.getOrNull() ?: return@Thread
+            if (lastChanges > 0) Handler(Looper.getMainLooper()).post {
+                Toast.makeText(c.app, msg.lineSequence().take(2).joinToString(" "), Toast.LENGTH_LONG).show()
+            }
+        }.apply { isDaemon = true }.start()
+    }
+
     /** Mit allen gefundenen Geraeten abgleichen (blockierend, im Hintergrund aufrufen). Liefert die Meldung. */
     fun syncAll(p: Profile, progress: (String) -> Unit = {}): String {
+        lastChanges = 0
         if (!canSync(p)) return "Mit einer lokalen M3U-Datei ist kein Abgleich möglich."
         progress("Suche Geräte im Heimnetz …")
         val devices = LinkClient.discover(c.link.port, extraHosts = c.settings.linkHosts())
@@ -149,6 +174,7 @@ class SyncManager(private val c: AppContainer) {
                 else -> failed += reply.error ?: d.name
             }
         }
+        lastChanges = added + removed
         com.poweriptv.app.util.DiagLog.log("Sync", "${devices.size} Geräte gefunden (${devices.joinToString { "${it.name} ${it.platform}" }}), abgeglichen: ${done.size}, Fehler: ${failed.joinToString("; ")}")
         return buildString {
             if (done.isEmpty()) append("Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und Portiva geöffnet sein.")

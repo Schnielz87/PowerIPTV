@@ -7,6 +7,7 @@ import { settings, saveSettings, profiles, Library, parental } from './store';
 import { createSource } from './sources';
 import { Player } from './player';
 import { itemMenu } from './ui/lists';
+import { syncAll, canSync } from './sync';
 
 export const app = {
   root: null,
@@ -30,6 +31,23 @@ export function init(root) {
   document.addEventListener('keyup', onKeyUp, true);
 }
 
+// Favoriten, Listen und Weiterschauen automatisch mit anderen Geraeten abgleichen:
+// 20 s nach dem Start, dann alle 10 Minuten. Still – Meldung nur, wenn sich etwas geaendert hat.
+let autoSyncTimer = null;
+function startAutoSync() {
+  if (autoSyncTimer) clearTimeout(autoSyncTimer);
+  const run = async () => {
+    try {
+      if (app.profile && app.library && canSync(app.profile)) {
+        const msg = await syncAll(app.profile, app.library, () => {});
+        if (msg && msg.indexOf(' neu oder aktualisiert') > 0) toast(msg.split('\n').slice(0, 2).join(' '));
+      }
+    } catch (e) { /* naechster Versuch in 10 Minuten */ }
+    autoSyncTimer = setTimeout(run, 10 * 60 * 1000);
+  };
+  autoSyncTimer = setTimeout(run, 20 * 1000);
+}
+
 export function activateProfile(p) {
   app.profile = p;
   app.source = createSource(p, () => settings.liveFormat);
@@ -37,6 +55,7 @@ export function activateProfile(p) {
   app.maxConnections = null;
   app.account = null;
   saveSettings({ lastProfileId: p.id });
+  startAutoSync();
   // Konto-Infos + Kategorien fuer die Kindersicherung im Hintergrund
   app.source.accountInfo().then((acc) => {
     app.account = acc;
