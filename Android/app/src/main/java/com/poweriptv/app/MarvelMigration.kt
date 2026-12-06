@@ -36,7 +36,9 @@ object MarvelMigration {
         val foundBy = found.groupBy { MarvelChronology.match(it) }
         val have = a.chrono.toMap()
         val chrono = MarvelChronology.entries.flatMap { e -> have[e].orEmpty() + foundBy[e].orEmpty() }
-        val others = a.others
+        // Marvel ausserhalb des MCU (X-Men, Deadpool, Spider-Man, Venom, Fantastic Four …): fehlende ergaenzen, nach Jahr
+        val (foundOther, notFoundOther) = MarvelChronology.findMissing(a.missingOther, movies, series)
+        val others = MarvelChronology.sortByYear(a.others + foundOther)
 
         c.favorites.createListWithItems("Marvel – Chronologisch", chrono)
         c.favorites.createListWithItems("Marvel – Übrige Filme", others)
@@ -47,12 +49,16 @@ object MarvelMigration {
 
         val msg = buildString {
             append("„Marvel – Chronologisch“: ${chrono.size} Titel (davon ${found.size} neu aus deinem Angebot ergänzt).\n")
-            append("„Marvel – Übrige Filme“: ${others.size} Titel.\n")
+            append("„Marvel – Übrige Filme“: ${others.size} Titel (davon ${foundOther.size} neu ergänzt: X-Men, Deadpool, Spider-Man, Venom & Co.).\n")
             append(if (allKept) "Alle ${items.size} Titel der alten Liste „Marvel“ sind übernommen – die alte Liste wurde gelöscht."
                    else "Nicht alle Titel konnten zugeordnet werden – die alte Liste „Marvel“ bleibt deshalb erhalten.")
             if (notFound.isNotEmpty()) {
-                append("\n\nBei deinem Anbieter nicht gefunden (bitte selbst suchen oder später erneut):\n")
+                append("\n\nChronologie – bei deinem Anbieter nicht gefunden:\n")
                 append(notFound.joinToString("\n") { "• ${it.title} (${it.year}${if (it.series) ", Serie" else ""})" })
+            }
+            if (notFoundOther.isNotEmpty()) {
+                append("\n\nÜbrige Marvel-Filme – bei deinem Anbieter nicht gefunden:\n")
+                append(notFoundOther.joinToString("\n") { "• ${it.title} (${it.year})" })
             }
         }
         com.poweriptv.app.util.DiagLog.log("Marvel", msg.replace("\n", " | "))

@@ -73,6 +73,51 @@ object MarvelChronology {
         f(52, "Spider-Man: Brand New Day", 2026, "Spiderman: Brand New Day"),
     )
 
+    /**
+     * Marvel-Filme ausserhalb des MCU (X-Men, Deadpool, Spider-Man von Sony, Venom, Fantastic Four, Blade …) –
+     * gehoeren nicht in die Zeitlinie, kommen nach Erscheinungsjahr unter "Übrige Filme"; Fehlende werden ergaenzt.
+     */
+    val nonMcu: List<Entry> = listOf(
+        f(0, "Blade", 1998),
+        f(0, "X-Men", 2000, "X-Men: Der Film"),
+        f(0, "Blade II", 2002, "Blade 2"),
+        f(0, "Spider-Man", 2002, "Spiderman"),
+        f(0, "Daredevil", 2003),
+        f(0, "X-Men 2", 2003, "X2", "X-Men 2: X2", "X2: X-Men United", "X-Men United"),
+        f(0, "Hulk", 2003),
+        f(0, "The Punisher", 2004, "Punisher"),
+        f(0, "Spider-Man 2", 2004, "Spiderman 2"),
+        f(0, "Blade: Trinity", 2004, "Blade 3", "Blade: Trinity"),
+        f(0, "Elektra", 2005),
+        f(0, "Fantastic Four", 2005, "Fantastic 4", "Fantastic Four 1"),
+        f(0, "X-Men: Der letzte Widerstand", 2006, "X-Men: The Last Stand", "X-Men 3", "X-Men 3: Der letzte Widerstand"),
+        f(0, "Ghost Rider", 2007),
+        f(0, "Spider-Man 3", 2007, "Spiderman 3"),
+        f(0, "Fantastic Four: Rise of the Silver Surfer", 2007, "Fantastic Four 2", "Fantastic Four - Rise of the Silver Surfer", "Fantastic 4: Rise of the Silver Surfer"),
+        f(0, "Punisher: War Zone", 2008, "The Punisher: War Zone"),
+        f(0, "X-Men Origins: Wolverine", 2009, "X-Men Origins Wolverine", "Wolverine"),
+        f(0, "X-Men: Erste Entscheidung", 2011, "X-Men: First Class"),
+        f(0, "Ghost Rider: Spirit of Vengeance", 2011, "Ghost Rider 2", "Ghost Rider 2: Spirit of Vengeance"),
+        f(0, "The Amazing Spider-Man", 2012, "Amazing Spider-Man"),
+        f(0, "Wolverine: Weg des Kriegers", 2013, "The Wolverine", "Wolverine 2"),
+        f(0, "The Amazing Spider-Man 2: Rise of Electro", 2014, "The Amazing Spider-Man 2", "Amazing Spider-Man 2"),
+        f(0, "X-Men: Zukunft ist Vergangenheit", 2014, "X-Men: Days of Future Past"),
+        f(0, "Fantastic Four 2015", 2015, "Fantastic Four", "Fant4stic", "Fantastic 4 2015"),
+        f(0, "Deadpool", 2016, "Deadpool 1"),
+        f(0, "X-Men: Apocalypse", 2016),
+        f(0, "Logan: The Wolverine", 2017, "Logan", "Logan - The Wolverine"),
+        f(0, "Deadpool 2", 2018),
+        f(0, "Venom", 2018, "Venom 1"),
+        f(0, "Spider-Man: A New Universe", 2018, "Spider-Man: Into the Spider-Verse", "Spider-Man: Into the Spiderverse"),
+        f(0, "X-Men: Dark Phoenix", 2019, "Dark Phoenix"),
+        f(0, "The New Mutants", 2020, "New Mutants"),
+        f(0, "Venom: Let There Be Carnage", 2021, "Venom 2", "Venom 2: Let There Be Carnage"),
+        f(0, "Spider-Man: Across the Spider-Verse", 2023, "Spider-Man: Across the Spiderverse"),
+        f(0, "Madame Web", 2024),
+        f(0, "Venom: The Last Dance", 2024, "Venom 3", "Venom 3: The Last Dance"),
+        f(0, "Kraven the Hunter", 2024, "Kraven"),
+    )
+
     /** Gilt fuer Listen, deren Name "Marvel" enthaelt. */
     fun appliesTo(listName: String?) = listName?.contains("marvel", ignoreCase = true) == true
 
@@ -81,28 +126,49 @@ object MarvelChronology {
         .lowercase().replace("&", "and").replace("’", "'")
         .replace(Regex("[^a-z0-9äöüß]"), "")
 
-    private val index: Map<String, Entry> by lazy { entries.flatMap { e -> e.aliases.map { norm(it) to e } }.toMap() }
+    private val index: Map<String, List<Entry>> by lazy {
+        (entries + nonMcu).flatMap { e -> e.aliases.map { norm(it) to e } }.groupBy({ it.first }, { it.second })
+    }
 
-    /** Welcher Chronologie-Eintrag ist dieser Titel? (exakt ueber Original- oder deutschen Titel) */
-    fun match(item: ContentItem): Entry? = index[norm(item.name)]
+    /**
+     * Welcher Eintrag (MCU oder ausserhalb) ist dieser Titel? Exakt ueber Original- oder deutschen Titel; Film/Serie
+     * muss passen; gleicher Name (z.B. "Fantastic Four" 2005 und 2015) -> naechstes Jahr.
+     */
+    fun match(item: ContentItem): Entry? {
+        val cands = index[norm(item.name)].orEmpty().filter { it.series == (item.type == ContentType.SERIES) }.distinct()
+        if (cands.size <= 1) return cands.firstOrNull()
+        val y = item.year ?: yearRe.findAll(item.name).lastOrNull()?.value?.toIntOrNull() ?: return cands.first()
+        return cands.minByOrNull { kotlin.math.abs(it.year - y) }
+    }
 
     data class Arranged(
-        /** Chronologie: Eintrag -> alle passenden Titel der Liste (z.B. DE- und EN-Fassung). */
+        /** Chronologie (MCU): Eintrag -> alle passenden Titel der Liste (z.B. DE- und EN-Fassung). */
         val chrono: List<Pair<Entry, List<ContentItem>>>,
+        /** Alle anderen Titel der Liste, nach Erscheinungsjahr. */
         val others: List<ContentItem>,
+        /** MCU-Eintraege, die in der Liste fehlen. */
         val missing: List<Entry>,
+        /** Marvel-Filme ausserhalb des MCU, die in der Liste fehlen. */
+        val missingOther: List<Entry>,
     )
 
     private val yearRe = Regex("""\b(19|20)\d{2}\b""")
-    private fun yearOf(i: ContentItem): Int = i.year ?: yearRe.findAll(i.name).lastOrNull()?.value?.toIntOrNull() ?: 9999
+    fun yearOf(i: ContentItem): Int = match(i)?.year ?: i.year ?: yearRe.findAll(i.name).lastOrNull()?.value?.toIntOrNull() ?: 9999
+    private val mcu by lazy { entries.toSet() }
+
+    fun sortByYear(items: List<ContentItem>) = items.sortedWith(compareBy<ContentItem> { yearOf(it) }.thenBy { it.name.lowercase() })
 
     fun arrange(items: List<ContentItem>): Arranged {
         val byEntry = LinkedHashMap<Entry, MutableList<ContentItem>>()
         val others = mutableListOf<ContentItem>()
-        items.forEach { i -> match(i)?.let { byEntry.getOrPut(it) { mutableListOf() } += i } ?: run { others += i } }
+        val seenOther = HashSet<Entry>()
+        items.forEach { i ->
+            val e = match(i)
+            if (e != null && e in mcu) byEntry.getOrPut(e) { mutableListOf() } += i
+            else { others += i; e?.let { seenOther += it } }
+        }
         val chrono = entries.mapNotNull { e -> byEntry[e]?.let { e to it.toList() } }
-        val missing = entries.filter { it !in byEntry }
-        return Arranged(chrono, others.sortedWith(compareBy<ContentItem> { yearOf(it) }.thenBy { it.name.lowercase() }), missing)
+        return Arranged(chrono, sortByYear(others), entries.filter { it !in byEntry }, nonMcu.filter { it !in seenOther })
     }
 
     private val deRe = Regex("""(?i)(?:#|\||\[)\s*(de|ger)\b|^\W*(de|ger)\s*[|:\-–]""")
