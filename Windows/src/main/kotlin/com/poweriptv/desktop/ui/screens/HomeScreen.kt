@@ -4,6 +4,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.animateScrollBy
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -170,7 +176,7 @@ fun HomeScreen(app: AppState) {
         val cont = remember(history) { lib.continueWatching().filter { e -> history.any { it.item.key == e.item.key } } }
         if (cont.isNotEmpty()) {
             SectionTitle("Weiterschauen")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ScrollRow(spacing = (14.dp)) {
                 items(cont, key = { it.item.key }) { e ->
                     PosterCard(
                         item = e.item, onClick = { resume(app, e) }, modifier = Modifier.width(150.dp),
@@ -185,10 +191,15 @@ fun HomeScreen(app: AppState) {
             }
         }
 
-        val live = history.filter { it.item.type == ContentType.LIVE }.take(12)
+        val live = history.filter { it.item.type == ContentType.LIVE }.take(30)
         if (live.isNotEmpty()) {
-            SectionTitle("Zuletzt gesehen – Live TV")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionTitle("Zuletzt gesehen – Live TV", action = {
+                androidx.compose.material3.TextButton(onClick = {
+                    app.selectedCategory[ContentType.LIVE] = com.poweriptv.app.ui.components.CAT_RECENT
+                    app.navigate(Screen.Browse(ContentType.LIVE))
+                }, modifier = Modifier.handCursor()) { Text("Alle anzeigen ›") }
+            })
+            ScrollRow(spacing = (12.dp)) {
                 items(live, key = { it.item.key }) { e ->
                     ChannelCard(
                         e.item, onClick = { app.play(e.item) }, modifier = Modifier.width(280.dp),
@@ -207,7 +218,7 @@ fun HomeScreen(app: AppState) {
                     app.navigate(Screen.Browse(t))
                 }, modifier = Modifier.handCursor()) { Text("Alle anzeigen ›") }
             })
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ScrollRow(spacing = (14.dp)) {
                 items(recent, key = { "r_" + it.item.key }) { e ->
                     PosterCard(
                         e.item, onClick = { app.navigate(Screen.Detail(e.item)) }, modifier = Modifier.width(140.dp),
@@ -219,8 +230,10 @@ fun HomeScreen(app: AppState) {
 
         val favVod = favorites.filter { it.type != ContentType.LIVE }.take(20)
         if (favVod.isNotEmpty()) {
-            SectionTitle("Meine Favoriten")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            SectionTitle("Meine Favoriten", action = {
+                androidx.compose.material3.TextButton(onClick = { app.navigate(Screen.Favorites) }, modifier = Modifier.handCursor()) { Text("Alle anzeigen ›") }
+            })
+            ScrollRow(spacing = (14.dp)) {
                 items(favVod, key = { it.key }) { item ->
                     PosterCard(item, onClick = { app.navigate(Screen.Detail(item)) }, modifier = Modifier.width(150.dp), favorite = true)
                 }
@@ -341,5 +354,43 @@ private fun ProfileSwitcher(app: AppState) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Waagerechte Reihe fuer die Maus: Pfeile links/rechts (erscheinen, wenn es dort weitergeht), mit gedrueckter
+ * Maustaste ziehen oder Umschalt + Mausrad. Vorher liess sich die Reihe mit der Maus gar nicht verschieben.
+ */
+@Composable
+private fun ScrollRow(spacing: androidx.compose.ui.unit.Dp, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val page = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth * 0.8f).toPx() }
+        LazyRow(
+            state = state,
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            modifier = Modifier.fillMaxWidth().draggable(
+                orientation = androidx.compose.foundation.gestures.Orientation.Horizontal,
+                state = androidx.compose.foundation.gestures.rememberDraggableState { d -> scope.launch { state.scrollBy(-d) } },
+            ),
+            content = content,
+        )
+        @Composable
+        fun Arrow(left: Boolean) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 4.dp).size(44.dp)
+                    .clip(androidx.compose.foundation.shape.CircleShape).background(Color.Black.copy(alpha = 0.65f))
+                    .handCursor().clickable { scope.launch { state.animateScrollBy(if (left) -page else page) } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (left) androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowLeft else androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    if (left) "Nach links" else "Nach rechts", tint = Color.White, modifier = Modifier.size(30.dp),
+                )
+            }
+        }
+        if (state.canScrollBackward) Arrow(left = true)
+        if (state.canScrollForward) Arrow(left = false)
     }
 }
