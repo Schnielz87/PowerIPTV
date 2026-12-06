@@ -119,6 +119,22 @@ class FavoritesRepository(context: Context, private val json: Json) {
         lists.map { if (it.id == listId && name.isNotBlank()) it.copy(name = name.trim()) else it }
     }
 
+    /**
+     * Neue Liste mit Titeln in fester Reihenfolge (Marvel-Variante). Die Zeitstempel fallen von oben nach unten,
+     * damit die Reihenfolge auch nach dem Synchronisieren auf den anderen Geraeten erhalten bleibt.
+     */
+    fun createListWithItems(name: String, items: List<ContentItem>): String {
+        val id = UUID.randomUUID().toString()
+        val pid = profileId ?: return id
+        val unique = items.distinctBy { it.key }
+        update { it + FavoriteList(id, name, unique) }
+        val m = meta(pid)
+        val now = System.currentTimeMillis()
+        m.touch("L|$id", at = now)
+        unique.forEachIndexed { i, item -> m.touch("I|$id|${item.key}", at = now - i) }
+        return id
+    }
+
     fun deleteList(listId: String) {
         if (listId == DEFAULT_ID) return
         update { lists -> lists.filterNot { it.id == listId } }

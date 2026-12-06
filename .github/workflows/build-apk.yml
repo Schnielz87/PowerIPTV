@@ -1,18 +1,19 @@
-name: APK + Windows + Samsung TV + iOS bauen & veroeffentlichen
+name: Marvel-Variante (nur Handy-APK, einmalig) – NICHT die normale Portiva
 
+# Dieser Zweig (marvel-variante) ist eine einmalige Sonderversion nur fuer den Eigentuemer.
+# Er baut ausschliesslich die Android-APK und veroeffentlicht sie als VORABVERSION mit eigenem Tag "marvel-v…".
+# make_latest = false: die normale "neueste Version" (releases/latest) und alle Update-Links bleiben unberuehrt,
+# kein Google-Play-Upload, keine Windows/Samsung/iOS/Receiver-Builds.
 on:
   push:
-    branches: ["**"]
+    branches: ["marvel-variante"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
-# Builds nacheinander statt gleichzeitig: sonst kann eine aeltere Version nach einer neueren fertig werden und wird
-# dann von GitHub als "neueste" (releases/latest) markiert – die Apps meldeten dann die aeltere Version als aktuell.
-# Kommen mehrere Pushes schnell hintereinander, wird nur der neueste wartende Build ausgefuehrt.
 concurrency:
-  group: release-build
+  group: marvel-build
   cancel-in-progress: false
 
 jobs:
@@ -30,17 +31,21 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Signatur-Schluessel aus Secrets (optional)
+      - name: Signatur-Schluessel aus Secrets (gleicher Schluessel -> installiert sich ueber die normale Portiva)
         env:
           KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
             echo "SIGNING_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-            echo "Eigener Signatur-Schluessel wird verwendet."
           else
-            echo "Kein Signatur-Secret gesetzt – APK wird mit Debug-Schluessel signiert."
+            echo "::error::Kein Signatur-Secret – die APK liesse sich nicht ueber die bestehende Portiva installieren."
+            exit 1
           fi
+
+      - name: Versionsnummer pruefen (muss hoeher als die installierte normale Portiva sein)
+        run: |
+          if [ "$BUILD_NUMBER" -le 237 ]; then echo "::error::Versionsnummer $BUILD_NUMBER zu klein"; exit 1; fi
 
       - name: APK bauen (Ordner Android/)
         working-directory: Android
@@ -50,412 +55,28 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          # github = APK fuer die Releases (mit Update-Funktion), play = App-Bundle (.aab) fuer Google Play
-          ./gradlew --no-daemon assembleGithubRelease bundlePlayRelease
+          ./gradlew --no-daemon assembleGithubRelease
 
       - name: APK umbenennen
         run: |
-          mkdir -p out play
-          cp Android/app/build/outputs/apk/github/release/app-github-release.apk "out/PowerIPTV-v1.1.${BUILD_NUMBER}.apk"
-          # Fester Dateiname -> gleichbleibender Link .../releases/latest/download/PowerIPTV.apk (z.B. fuer Fire TV "Downloader")
-          cp Android/app/build/outputs/apk/github/release/app-github-release.apk "out/PowerIPTV.apk"
-          cp Android/app/build/outputs/bundle/playRelease/app-play-release.aab "play/PowerIPTV-Play-v1.1.${BUILD_NUMBER}.aab"
+          mkdir -p out
+          cp Android/app/build/outputs/apk/github/release/app-github-release.apk "out/PowerIPTV-Marvel-einmalig-v1.1.${BUILD_NUMBER}.apk"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PowerIPTV-APK
-          path: out/*.apk
-          retention-days: 1
-
-      # App-Bundle fuer Google Play (zum manuellen Hochladen in der Play Console oder fuer den Job "play")
-      - uses: actions/upload-artifact@v4
-        with:
-          name: PowerIPTV-Play-Bundle
-          path: play/*.aab
-          retention-days: 1
-
-  # Automatisch an Google Play senden – nur wenn das Secret PLAY_SERVICE_ACCOUNT_JSON gesetzt ist
-  # (Anleitung: Android/Play-Store-Anleitung.docx). Spur/Status ueber Repository-Variablen PLAY_TRACK / PLAY_STATUS.
-  # Laeuft getrennt vom Release: ein Play-Fehler blockiert die GitHub-Downloads nicht.
-  play:
-    needs: build
-    runs-on: ubuntu-24.04
-    env:
-      PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-      BUILD_NUMBER: ${{ github.run_number }}
-    steps:
-      - name: Ist Google Play eingerichtet?
-        id: check
-        run: |
-          if [ -n "$PLAY_JSON" ]; then echo "enabled=true" >> "$GITHUB_OUTPUT"; else echo "Kein Secret PLAY_SERVICE_ACCOUNT_JSON – Upload zu Google Play wird uebersprungen."; fi
-
-      - uses: actions/download-artifact@v4
-        if: steps.check.outputs.enabled == 'true'
-        with:
-          name: PowerIPTV-Play-Bundle
-          path: play
-
-      - name: An Google Play senden
-        if: steps.check.outputs.enabled == 'true'
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.poweriptv.app
-          releaseFiles: play/*.aab
-          releaseName: "1.1.${{ github.run_number }}"
-          track: ${{ vars.PLAY_TRACK || 'internal' }}
-          status: ${{ vars.PLAY_STATUS || 'draft' }}
-
-  # Windows-App (Ordner Windows/): Installer (.exe/.msi) + portable ZIP, VLC wird mitgeliefert
-  windows:
-    runs-on: windows-2022
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: VLC (libVLC) fuer den Player laden
-        shell: pwsh
-        run: |
-          $v = "3.0.21"
-          Invoke-WebRequest "https://download.videolan.org/pub/videolan/vlc/$v/win64/vlc-$v-win64.zip" -OutFile vlc.zip
-          Expand-Archive vlc.zip -DestinationPath vlctmp
-          $src = "vlctmp/vlc-$v"
-          $dst = "Windows/build/vlc-resources/windows/vlc"
-          New-Item -ItemType Directory -Force $dst | Out-Null
-          Copy-Item "$src/libvlc.dll", "$src/libvlccore.dll" $dst
-          Copy-Item "$src/plugins" $dst -Recurse
-          # Nicht benoetigt: VLC-eigene Oberflaechen, Skripte, Visualisierungen
-          foreach ($d in "gui", "lua", "visualization", "control") { Remove-Item "$dst/plugins/$d" -Recurse -Force -ErrorAction SilentlyContinue }
-          Get-ChildItem $dst | Format-Table Name
-
-      - name: Windows-App bauen
-        shell: pwsh
-        working-directory: Windows
-        run: ./gradlew.bat --no-daemon createDistributable packageExe packageMsi
-
-      - name: Dateien zusammenstellen
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force out | Out-Null
-          $b = "Windows/build/compose/binaries/main"
-          Copy-Item (Get-ChildItem "$b/exe/*.exe")[0].FullName "out/Portiva-Windows-Setup-v1.1.$env:BUILD_NUMBER.exe"
-          Copy-Item (Get-ChildItem "$b/msi/*.msi")[0].FullName "out/Portiva-Windows-v1.1.$env:BUILD_NUMBER.msi"
-          # Fester Name -> gleichbleibender Link .../releases/latest/download/Portiva-Windows-Setup.exe
-          Copy-Item "out/Portiva-Windows-Setup-v1.1.$env:BUILD_NUMBER.exe" "out/Portiva-Windows-Setup.exe"
-          Compress-Archive -Path "$b/app/Portiva" -DestinationPath "out/Portiva-Windows-Portable-v1.1.$env:BUILD_NUMBER.zip"
-          Get-ChildItem out | Format-Table Name, Length
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Portiva-Windows
-          path: out/*
-          retention-days: 1
-
-  # Samsung Smart TV (Ordner "Tizen Samsung/"): Web-App fuer Tizen 4.0+ (Chromium M56)
-  tizen:
-    runs-on: ubuntu-24.04
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
-    defaults:
-      run:
-        working-directory: Tizen Samsung
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-
-      - name: Tizen-App bauen (JS/CSS fuer Chromium 56)
-        run: |
-          npm ci
-          node build.js
-
-      # Selbst-Aktualisierung der TV-Oberflaeche (Samsung + Fire TV Vega): signierte Oberflaeche fuers Release.
-      # Der geheime Schluessel liegt nur als Secret TV_WEB_SIGNING_KEY vor; ohne ihn entfaellt nur diese Datei.
-      - name: TV-Oberflaeche fuer die Selbst-Aktualisierung signieren
-        env:
-          TV_WEB_SIGNING_KEY: ${{ secrets.TV_WEB_SIGNING_KEY }}
-        run: |
-          mkdir -p ../out
-          node scripts/sign-web.js ../out/portiva-tv-web.json
-
-      - name: Unsigniertes Paket (zum Signieren mit dem eigenen Samsung-Zertifikat)
-        run: |
-          mkdir -p ../out
-          rm -rf PowerIPTV-Tizen && cp -r build PowerIPTV-Tizen
-          zip -qr "../out/PowerIPTV-Tizen-v1.1.${BUILD_NUMBER}.zip" PowerIPTV-Tizen
-
-      # Optional: fertig signierte PowerIPTV.wgt, wenn die Samsung-Zertifikate als Secrets hinterlegt sind
-      # (TIZEN_AUTHOR_P12_BASE64, TIZEN_AUTHOR_PASSWORD, TIZEN_DISTRIBUTOR_P12_BASE64, TIZEN_DISTRIBUTOR_PASSWORD).
-      # Das Zertifikat ist an die DUID des eigenen Fernsehers gebunden – es wird nie ins Repository eingecheckt.
-      - name: PowerIPTV.wgt signieren (optional)
-        continue-on-error: true
-        env:
-          AUTHOR_P12: ${{ secrets.TIZEN_AUTHOR_P12_BASE64 }}
-          AUTHOR_PW: ${{ secrets.TIZEN_AUTHOR_PASSWORD }}
-          DIST_P12: ${{ secrets.TIZEN_DISTRIBUTOR_P12_BASE64 }}
-          DIST_PW: ${{ secrets.TIZEN_DISTRIBUTOR_PASSWORD }}
-        run: |
-          if [ -z "$AUTHOR_P12" ] || [ -z "$DIST_P12" ]; then
-            echo "Keine Tizen-Zertifikate als Secrets – nur das unsignierte ZIP wird veroeffentlicht."
-            exit 0
-          fi
-          echo "$AUTHOR_P12" | base64 -d > "$RUNNER_TEMP/author.p12"
-          echo "$DIST_P12" | base64 -d > "$RUNNER_TEMP/distributor.p12"
-          wget -q https://download.tizen.org/sdk/Installer/tizen-studio_6.0/web-cli_Tizen_Studio_6.0_ubuntu-64.bin -O "$RUNNER_TEMP/tizen.bin"
-          chmod +x "$RUNNER_TEMP/tizen.bin"
-          "$RUNNER_TEMP/tizen.bin" --accept-license "$HOME/tizen-studio"
-          T="$HOME/tizen-studio/tools/ide/bin/tizen"
-          "$T" security-profiles add -n PortivaTV -a "$RUNNER_TEMP/author.p12" -p "$AUTHOR_PW" -d "$RUNNER_TEMP/distributor.p12" -dp "$DIST_PW"
-          "$T" package -t wgt -s PortivaTV -- "$PWD/build"
-          W=$(ls build/*.wgt | head -1)
-          cp "$W" "../out/PowerIPTV-Tizen-v1.1.${BUILD_NUMBER}.wgt"
-          cp "$W" "../out/PowerIPTV.wgt"
-          rm -f "$RUNNER_TEMP/author.p12" "$RUNNER_TEMP/distributor.p12"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Portiva-Tizen
-          path: out/*
-          retention-days: 1
-
-  # Neue Amazon-Sticks mit Vega OS (kein Android: Fire TV Stick 4K Select, Fire TV Stick HD 2026, Fire TV Stick 4K 2026)
-  # Ordner "Fire TV Vega/": React-Native-Huelle + Hardware-Player, Oberflaeche aus "Tizen Samsung/".
-  firetv-vega:
-    runs-on: ubuntu-22.04
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Vega SDK installieren
-        run: |
-          curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh -o "$RUNNER_TEMP/get_vvm.sh"
-          sha256sum "$RUNNER_TEMP/get_vvm.sh"
-          NONINTERACTIVE=true SKIP_VVD_INSTALL=true VEGA_SDK_VERSION=0.22.5850 bash "$RUNNER_TEMP/get_vvm.sh"
-
-      - name: Oberflaeche bauen (gleicher Code wie Samsung TV)
-        working-directory: Tizen Samsung
-        run: npm ci
-
-      - name: Fire-TV-Paket (.vpkg) bauen
-        working-directory: Fire TV Vega
-        run: |
-          source ~/vega/env
-          npm install --ignore-scripts --no-audit --no-fund
-          sed -i "s/^version = .*/version = \"1.1.${BUILD_NUMBER}\"/" manifest.toml
-          npm run build:web
-          # Die Vega-Werkzeuge vertragen keine Leerzeichen im Pfad -> in einer Kopie ohne Leerzeichen bauen
-          W="$RUNNER_TEMP/portiva-firetv-vega"
-          rm -rf "$W" && cp -r . "$W"
-          (cd "$W" && bash scripts/build-vega.sh)
-          P=$(ls "$W"/build/armv7-release/*.vpkg | head -1)
-          ls -la "$P"
-          vega exec vpt validate "$P"
-          mkdir -p ../out
-          cp "$P" "../out/Portiva-FireTV-Vega-v1.1.${BUILD_NUMBER}.vpkg"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Portiva-FireTV-Vega
-          path: out/*
-          retention-days: 1
-
-  # Enigma2-Receiver (VU+, Dreambox, Gigablue, Octagon ...; OpenATV, OpenPLi, VTi): Python-Plugin als .ipk
-  enigma2:
-    runs-on: ubuntu-24.04
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Plugin pruefen und .ipk bauen
-        working-directory: Enigma IPK
-        run: |
-          python3 -m py_compile src/PowerIPTV/*.py
-          rm -rf src/PowerIPTV/__pycache__
-          python3 build.py "1.1.${BUILD_NUMBER}"
-          mkdir -p ../out
-          cp out/*.ipk ../out/
-          cp out/*.ipk "../out/PowerIPTV-Enigma2.ipk"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Portiva-Enigma2
-          path: out/*
-          retention-days: 1
-
-  # iPhone/iPad (Ordner iOS/): SwiftUI + VLC (MobileVLCKit), unsignierte .ipa zum Aufspielen mit Sideloadly/AltStore
-  ios:
-    runs-on: macos-15
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
-    defaults:
-      run:
-        working-directory: iOS
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Neuestes Xcode waehlen + XcodeGen installieren
-        run: |
-          X=$(ls -d /Applications/Xcode_*.app | grep -v beta | sort -V | tail -1)
-          sudo xcode-select -s "$X"
-          xcodebuild -version
-          brew install xcodegen
-
-      - name: Projekt erzeugen + VLC (MobileVLCKit) laden
-        run: |
-          xcodegen generate
-          pod install --repo-update
-
-      - name: iOS-App bauen (unsigniert)
-        run: |
-          xcodebuild -workspace Portiva.xcworkspace -scheme Portiva -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            BUILD_NUMBER=$BUILD_NUMBER CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build 2>&1 | tail -n 200; exit ${PIPESTATUS[0]}
-
-      - name: .ipa erstellen
-        run: |
-          mkdir -p Payload ../out
-          cp -R build/Build/Products/Release-iphoneos/Portiva.app Payload/
-          zip -qry "../out/Portiva-iOS-v1.1.${BUILD_NUMBER}.ipa" Payload
-          ls -la ../out
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Portiva-iOS
-          path: out/*
-          retention-days: 1
-
-  release:
-    needs: [build, windows, tizen, ios, firetv-vega, enigma2]
-    # Die APK erscheint auch dann, wenn der Windows-Build einmal fehlschlaegt
-    if: ${{ always() && needs.build.result == 'success' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: PowerIPTV-APK
-          path: out
-
-      # App-Bundle fuer Google Play (.aab) – dauerhaft am Release statt als Zwischendatei
-      - uses: actions/download-artifact@v4
-        with:
-          name: PowerIPTV-Play-Bundle
-          path: out
-
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.windows.result == 'success' }}
-        with:
-          name: Portiva-Windows
-          path: out
-
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.tizen.result == 'success' }}
-        with:
-          name: Portiva-Tizen
-          path: out
-
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.ios.result == 'success' }}
-        with:
-          name: Portiva-iOS
-          path: out
-
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.enigma2.result == 'success' }}
-        with:
-          name: Portiva-Enigma2
-          path: out
-
-      - uses: actions/download-artifact@v4
-        if: ${{ needs.firetv-vega.result == 'success' }}
-        with:
-          name: Portiva-FireTV-Vega
-          path: out
-
-      # Jede erfolgreiche Version erscheint unter "Releases" – dort einfach die passende Datei antippen.
-      - name: Release veroeffentlichen
+      - name: Vorabversion veroeffentlichen (nicht "neueste Version")
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.${{ github.run_number }}
+          tag_name: marvel-v1.1.${{ github.run_number }}
           target_commitish: ${{ github.sha }}
-          name: PowerIPTV v1.1.${{ github.run_number }} (neueste Version)
-          make_latest: "true"
+          name: Marvel-Variante (einmalig) – v1.1.${{ github.run_number }}
+          prerelease: true
+          make_latest: "false"
           files: out/*
           body: |
-            **Portiva – PowerIPTV** · Build ${{ github.run_number }}
+            **Nur fuer den einmaligen Marvel-Umbau – nicht die normale Portiva.**
 
-            📲 **Handy/Tablet:** Unten bei *Assets* auf `PowerIPTV-v1.1.${{ github.run_number }}.apk` tippen,
-            herunterladen und installieren („Installation aus unbekannten Quellen“ erlauben).
-
-            📺 **Fire TV / Android TV (mit Fire OS = Android):** Dieselbe APK – die App erkennt den Fernseher automatisch.
-            Gilt fuer Fire TV Stick (Lite/3. Gen.), Fire TV Stick 4K, 4K Max, 4K Plus, Fire TV Cube und Android-TV-Geraete.
-            (`PowerIPTV.apk` ist identisch, nur mit festem Dateinamen fuer einen gleichbleibenden Download-Link.)
-
-            💻 **Windows-PC:** `Portiva-Windows-Setup-v1.1.${{ github.run_number }}.exe` herunterladen und ausfuehren
-            (bei der Windows-Warnung „Weitere Informationen“ → „Trotzdem ausfuehren“). VLC ist bereits enthalten.
-            Ohne Installation: `Portiva-Windows-Portable-…zip` entpacken und `Portiva.exe` starten.
-
-            📺 **Samsung Smart TV (Tizen, z.B. UE49NU8009):** `PowerIPTV-Tizen-v1.1.${{ github.run_number }}.zip` am PC entpacken,
-            mit dem eigenen Samsung-Zertifikat signieren und per Entwicklermodus installieren
-            (`tizen package -t wgt -s PortivaTV -- PowerIPTV-Tizen` → `tizen install -n Portiva.wgt -t <TV>`).
-            Genaue Schritte: Bedienungsanleitung, Kapitel „Samsung Smart TV“.
-
-            🆕 **NEUE Amazon Fire TV Sticks mit Vega OS** (kein Android – die APK laeuft dort NICHT):
-            Fire TV Stick 4K Select, Fire TV Stick HD (2026), Fire TV Stick 4K (2026) und alle kommenden Sticks →
-            `Portiva-FireTV-Vega-v1.1.${{ github.run_number }}.vpkg`. Installation nur per Amazon-Entwicklermodus vom PC aus
-            (`vega device -d <Seriennummer> install-app --packagePath Portiva-FireTV-Vega-….vpkg`).
-            Genaue Schritte: Bedienungsanleitung, Kapitel „Fire TV mit Vega OS“. Welcher Stick? Einstellungen → Mein Fire TV → Info.
-
-            📡 **Enigma2-Receiver** (VU+, Dreambox, Gigablue, Octagon … mit OpenATV, OpenPLi, VTi):
-            `PowerIPTV-Enigma2.ipk` per FTP nach `/tmp` kopieren und installieren (`opkg install /tmp/PowerIPTV-Enigma2.ipk`
-            oder Menü → Plugins → Lokale Erweiterungen), danach GUI neu starten. Genaue Schritte: Anleitung, Kapitel „Enigma2“.
-
-            📱 **iPhone/iPad:** `Portiva-iOS-v1.1.${{ github.run_number }}.ipa` am PC/Mac mit Sideloadly (oder AltStore) und deiner Apple-ID aufspielen.
-            Genaue Schritte: Bedienungsanleitung, Kapitel „iPhone & iPad“.
-
-            🛒 `PowerIPTV-Play-v1.1.${{ github.run_number }}.aab` ist nur fuer die Google Play Console (nicht zum Installieren).
+            Auf dem Handy installieren (ueber die bestehende Portiva, alle Daten bleiben).
+            Beim ersten Start mit Internet baut Portiva aus der Liste „Marvel“ die Listen
+            „Marvel – Chronologisch“ und „Marvel – Übrige Filme“ und synchronisiert sie danach.
+            Mit dem naechsten normalen Portiva-Update kommt wieder die normale Version – die Listen bleiben.
 
             Commit: ${{ github.sha }}
-
-  # Zwischendateien (Artifacts) nach dem Release sofort loeschen: alles Wichtige liegt jetzt dauerhaft im Release.
-  # Spart den Actions-Speicher (GitHub Free: 500 MB). Releases, Tags und Quellcode werden NICHT angefasst.
-  cleanup:
-    needs: [release, play]
-    if: ${{ always() && needs.release.result == 'success' }}
-    runs-on: ubuntu-24.04
-    permissions:
-      actions: write
-    steps:
-      - name: Zwischendateien dieses und aelterer Laeufe loeschen
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const names = new Set(["PowerIPTV-APK", "PowerIPTV-Play-Bundle", "Portiva-Windows", "Portiva-Tizen",
-                                   "Portiva-FireTV-Vega", "Portiva-Enigma2", "Portiva-iOS"]);
-            // aeltere Laeufe nur, wenn sie aelter als 3 Stunden sind (ein parallel laufender Build braucht seine noch)
-            const cutoff = Date.now() - 3 * 3600 * 1000;
-            const all = await github.paginate(github.rest.actions.listArtifactsForRepo,
-                                              { owner: context.repo.owner, repo: context.repo.repo, per_page: 100 });
-            let n = 0, bytes = 0;
-            for (const a of all) {
-              if (a.expired || !names.has(a.name)) continue;
-              const own = a.workflow_run && a.workflow_run.id === context.runId;
-              if (!own && Date.parse(a.created_at) > cutoff) continue;
-              await github.rest.actions.deleteArtifact({ owner: context.repo.owner, repo: context.repo.repo, artifact_id: a.id });
-              n++; bytes += a.size_in_bytes;
-            }
-            core.notice(`${n} Zwischendateien geloescht (${(bytes / 1048576).toFixed(1)} MB). Releases bleiben unveraendert.`);

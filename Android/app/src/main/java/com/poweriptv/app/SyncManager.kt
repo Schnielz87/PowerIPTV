@@ -144,7 +144,12 @@ class SyncManager(private val c: AppContainer) {
         if (now - lastAuto < 5 * 60_000L) return
         lastAuto = now
         Thread {
-            val msg = runCatching { syncAll(p) }.getOrNull() ?: return@Thread
+            var msg = runCatching { syncAll(p) }.getOrNull()
+            // Marvel-Variante: einmaliger Umbau der Liste "Marvel", danach gleich an die anderen Geraete verteilen
+            if (runCatching { synchronized(lock) { MarvelMigration.runIfNeeded(c) } }.getOrDefault(false)) {
+                msg = runCatching { syncAll(p) }.getOrNull()
+            }
+            if (msg == null) return@Thread
             if (lastChanges > 0) Handler(Looper.getMainLooper()).post {
                 Toast.makeText(c.app, msg.lineSequence().take(2).joinToString(" "), Toast.LENGTH_LONG).show()
             }

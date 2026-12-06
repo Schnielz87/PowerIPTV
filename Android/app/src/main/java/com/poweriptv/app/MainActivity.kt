@@ -11,6 +11,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -125,6 +128,18 @@ class MainActivity : ComponentActivity() {
                         else AppNavigation(container = container, onConnectVpn = ::connectVpn)
                         com.poweriptv.app.ui.components.ResumePromptDialog(container)
                         com.poweriptv.app.ui.components.PinGateDialog(container)
+                        // Marvel-Variante: Ergebnis des einmaligen Umbaus
+                        val marvel by MarvelMigration.report.collectAsState()
+                        marvel?.let { text ->
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { MarvelMigration.report.value = null },
+                                title = { androidx.compose.material3.Text("Marvel-Listen angelegt") },
+                                text = {
+                                    androidx.compose.material3.Text(text, modifier = Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()))
+                                },
+                                confirmButton = { androidx.compose.material3.TextButton(onClick = { MarvelMigration.report.value = null }) { androidx.compose.material3.Text("OK") } },
+                            )
+                        }
                     }
                 }
             }
