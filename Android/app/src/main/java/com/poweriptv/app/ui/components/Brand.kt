@@ -1,12 +1,9 @@
 package com.poweriptv.app.ui.components
 
 import android.content.res.Configuration
-import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
@@ -29,9 +26,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -43,8 +41,6 @@ import androidx.compose.ui.unit.sp
 import com.poweriptv.app.R
 import com.poweriptv.app.ui.theme.Background
 import com.poweriptv.app.ui.theme.BrandCyan
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** "Zur Startseite" – wird in AppNavigation gesetzt (null = keine Startseite, z.B. noch kein Zugang). */
 val LocalGoHome = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
@@ -150,44 +146,38 @@ fun BrandTopBar(
     )
 }
 
-/** Kurzer Startbildschirm mit Logo-Animation. */
+/** Startbildschirm "Lichtsprung" mit Kinosaal-Streicher-Klang; Tippen oder eine Taste ueberspringt ihn. */
 @Composable
 fun SplashScreen(onFinished: () -> Unit, playSound: Boolean = true) {
-    val scale = remember { Animatable(0.7f) }
-    val alpha = remember { Animatable(0f) }
     val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(Unit) {
-        // Kino-Start-Klang: Anlauf (0-0,75 s), Schlag bei 0,75 s, Blechblaeser-Akkord; laeuft nach dem Splash aus
         if (playSound) runCatching {
             android.media.MediaPlayer.create(context.applicationContext, com.poweriptv.app.R.raw.intro_sound)?.apply {
                 setOnCompletionListener { it.release() }
                 start()
             }
         }
-        // Logo blendet waehrend des Anlaufs leise ein und "springt" genau auf den Schlag
-        alpha.animateTo(0.45f, tween(720))
-        launch { alpha.animateTo(1f, tween(120)) }
-        scale.animateTo(1.08f, tween(140))
-        scale.animateTo(1f, tween(260))
-        delay(1350)
-        onFinished()
     }
+    // Fernbedienung: jede Taste ueberspringt (Fokus liegt dafuer auf dem Startbild)
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Box(
-        Modifier
-            .fillMaxSize()
-            .background(Brush.radialGradient(listOf(Color(0xFF0F2A4D), Background), radius = 1400f)),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize()
+            .focusRequester(focus)
+            .onKeyEvent { if (it.type == KeyEventType.KeyUp) onFinished(); true }
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+            ) { onFinished() },
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.alpha(alpha.value).scale(scale.value),
-        ) {
-            PortivaLogo(Modifier.size(140.dp))
-            Spacer(Modifier.height(24.dp))
-            SplashWordmark()
-            Spacer(Modifier.height(8.dp))
-            Text(if (com.poweriptv.app.BuildConfigInfo.VPN_AVAILABLE) "Live TV · Filme · Serien – sicher per VPN" else "Live TV · Filme · Serien", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-        }
+        WarpIntro(
+            onFinished = onFinished,
+            background = Background,
+            logo = { m -> PortivaLogo(m.size(140.dp)) },
+            wordmark = { SplashWordmark() },
+            footer = {
+                Text(if (com.poweriptv.app.BuildConfigInfo.VPN_AVAILABLE) "Live TV · Filme · Serien – sicher per VPN" else "Live TV · Filme · Serien", color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+            },
+        )
     }
 }

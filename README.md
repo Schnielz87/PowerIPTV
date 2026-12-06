@@ -21,6 +21,7 @@ mit **eingebautem VPN**, **Offline-Downloads** und **eigenen Favoritenlisten**.
 | Bereich | Details |
 |---|---|
 | **Zugaenge** | Xtream Codes API (Server/Benutzer/Passwort), M3U-URL, lokale M3U-Datei · mehrere Benutzer · M3U-Link mit Zugangsdaten → Umwandlung in Xtream |
+| **Start-Animation** | „Lichtsprung“: Lichtstreifen, Blitz, Logo fliegt auf den Zuschauer zu, sanfter Streicher-Klang („Kinosaal“), gut 3,5 s auf allen Geraeten; Taste/Klick/Tipp ueberspringt, Klang abschaltbar |
 | **Bedienung** | Querformat (einstellbar), Kategorie-Spalte links mit Sprachfilter (DE, EN, ...) und Kategorie-Suche, Inhalte rechts |
 | **Suche & Filter** | Titelsuche ueber alle Kategorien, globale Suche (Live + Filme + Serien), Sortierung, Mindestbewertung, Jahrzehnt, Genre |
 | **Aktualisierung** | Playlist wird lokal gespeichert (schneller Start), automatische Aktualisierung alle 24 h beim Oeffnen, manuell per Button |

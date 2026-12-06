@@ -3,6 +3,9 @@ package com.poweriptv.desktop
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -195,29 +198,27 @@ private fun Root(app: AppState) {
     }
 }
 
-/** Startbildschirm mit Kino-Klang: Logo blendet waehrend des Anlaufs ein und springt auf den Schlag. */
+/** Startbildschirm "Lichtsprung" mit Kinosaal-Streicher-Klang; Klick oder eine Taste ueberspringt ihn. */
 @Composable
 private fun SplashScreen(playSound: Boolean, onFinished: () -> Unit) {
-    val scale = remember { Animatable(0.7f) }
-    val alpha = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        if (playSound) playIntroSound()
-        alpha.animateTo(0.45f, tween(720))
-        launch { alpha.animateTo(1f, tween(120)) }
-        scale.animateTo(1.08f, tween(140))
-        scale.animateTo(1f, tween(260))
-        delay(1350)
-        onFinished()
-    }
+    LaunchedEffect(Unit) { if (playSound) playIntroSound() }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Box(
-        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF0F2A4D), Background), radius = 1600f)),
-        contentAlignment = Alignment.Center,
+        Modifier.fillMaxSize()
+            .focusRequester(focus)
+            .onKeyEvent { if (it.type == androidx.compose.ui.input.key.KeyEventType.KeyUp) onFinished(); true }
+            .clickable(
+                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                indication = null,
+            ) { onFinished() },
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.alpha(alpha.value).scale(scale.value)) {
-            PortivaLogo(Modifier.size(150.dp))
-            Spacer(Modifier.height(18.dp))
-            SplashWordmark()
-        }
+        com.poweriptv.app.ui.components.WarpIntro(
+            onFinished = onFinished,
+            background = Background,
+            logo = { m -> PortivaLogo(m.size(150.dp)) },
+            wordmark = { SplashWordmark() },
+        )
     }
 }
 
