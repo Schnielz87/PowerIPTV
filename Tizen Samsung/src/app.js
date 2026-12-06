@@ -161,7 +161,7 @@ export function choose(title, items) {
   const list = h('div.choose-list.scroll-y', null);
   let close = null;
   items.forEach((it) => {
-    const row = focusable(h('div.choose-row' + (it.active ? '.active' : ''), null, (it.active ? '✓ ' : '') + it.label), () => { close(); it.onSelect(); });
+    const row = focusable(h('div.choose-row' + (it.active ? '.active' : ''), null, (it.active ? '✓ ' : '') + it.label, it.sub || null), () => { close(); it.onSelect(); });
     if (it.active) row.classList.add('autofocus');
     list.appendChild(row);
   });

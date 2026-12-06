@@ -338,6 +338,22 @@ private fun SmallTile(t: Tile) {
 private fun ProfileSwitcher(app: AppState) {
     val profiles by app.profiles.profiles.collectAsState()
     var open by remember { mutableStateOf(false) }
+    // Belegung je Zugang: fragt beim Oeffnen den Anbieter, wie viele Verbindungen gerade offen sind
+    val usage = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    LaunchedEffect(open) {
+        if (!open) return@LaunchedEffect
+        usage.clear()
+        kotlinx.coroutines.coroutineScope {
+            profiles.filter { it.type == com.poweriptv.app.data.ProfileType.XTREAM }.forEach { p ->
+                launch {
+                    val info = kotlinx.coroutines.withTimeoutOrNull(10_000) {
+                        runCatching { com.poweriptv.desktop.data.createSource(p).accountInfo() }.getOrNull()
+                    }
+                    usage[p.id] = info?.let { "${it.activeConnections}|${it.maxConnections}" } ?: "?|?"
+                }
+            }
+        }
+    }
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.handCursor()) {
             Icon(Icons.Filled.Person, "Benutzer wechseln", tint = com.poweriptv.desktop.ui.BrandCyan)
@@ -347,13 +363,41 @@ private fun ProfileSwitcher(app: AppState) {
             profiles.forEach { p ->
                 val active = p.id == app.profile?.id
                 androidx.compose.material3.DropdownMenuItem(
-                    text = { Text(p.name, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = if (active) com.poweriptv.desktop.ui.BrandCyan else Color.White) },
+                    text = {
+                        Column {
+                            Text(p.name, fontWeight = if (active) FontWeight.Bold else FontWeight.Normal, color = if (active) com.poweriptv.desktop.ui.BrandCyan else Color.White)
+                            if (p.type == com.poweriptv.app.data.ProfileType.XTREAM) UsageLine(usage[p.id])
+                        }
+                    },
                     leadingIcon = { Icon(Icons.Filled.Person, null, tint = if (active) com.poweriptv.desktop.ui.BrandCyan else MaterialTheme.colorScheme.onSurfaceVariant) },
                     trailingIcon = { if (active) Icon(Icons.Filled.Check, "Aktiv", tint = com.poweriptv.desktop.ui.BrandCyan) },
                     onClick = { open = false; if (!active) app.activate(p) },
                 )
             }
         }
+    }
+}
+
+/** Punkt + Text: frei (gruen), teilweise belegt (gelb), in Benutzung (rot), unbekannt (grau). */
+@Composable
+private fun UsageLine(raw: String?) {
+    val rules = com.poweriptv.app.player.StreamRules
+    val (text, color) = if (raw == null) "prüfe Belegung …" to Color(0xFF8D9AB3)
+    else {
+        val a = raw.substringBefore('|').takeIf { it != "?" && it != "null" }
+        val m = raw.substringAfter('|').takeIf { it != "?" && it != "null" }
+        val c = when (rules.usage(a, m)) {
+            com.poweriptv.app.player.StreamRules.Usage.FREE -> Color(0xFF3DDC84)
+            com.poweriptv.app.player.StreamRules.Usage.PARTIAL -> Color(0xFFFFC107)
+            com.poweriptv.app.player.StreamRules.Usage.FULL -> Color(0xFFFF5252)
+            com.poweriptv.app.player.StreamRules.Usage.UNKNOWN -> Color(0xFF8D9AB3)
+        }
+        rules.usageText(a, m) to c
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(color, androidx.compose.foundation.shape.CircleShape))
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.bodySmall, color = color)
     }
 }
 

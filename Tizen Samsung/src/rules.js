@@ -109,3 +109,14 @@ export function connectionsFullText(acc) {
   if (!(max > 0) || isNaN(active) || active < max) return null;
   return `Zugang wird gerade woanders genutzt (${active}/${max} Verbindungen belegt) – dort beenden oder kurz warten. Am Server liegt es nicht.`;
 }
+
+/** Belegung eines Zugangs fuer die Benutzer-Liste: { cls: 'free'|'partial'|'full'|'unknown', text }. */
+export function usageInfo(acc) {
+  const max = parseInt(acc && acc.maxConnections, 10);
+  const active = parseInt(acc && acc.activeConnections, 10);
+  if (!acc || isNaN(active)) return { cls: 'unknown', text: 'Belegung unbekannt' };
+  if (active <= 0) return { cls: 'free', text: 'frei' };
+  if (!(max > 0)) return { cls: 'partial', text: `${active} in Benutzung` };
+  if (active >= max) return { cls: 'full', text: `in Benutzung (${active} von ${max})` };
+  return { cls: 'partial', text: `${active} von ${max} belegt – noch frei` };
+}

@@ -22,6 +22,31 @@ object StreamRules {
         return if (m in 1..a) "Zugang wird gerade woanders genutzt ($a/$m Verbindungen belegt) – dort beenden oder kurz warten. Am Server liegt es nicht." else null
     }
 
+    /** Belegung eines Zugangs fuer die Benutzer-Liste ("Schaut gerade jemand?"). */
+    enum class Usage { FREE, PARTIAL, FULL, UNKNOWN }
+
+    fun usage(active: String?, max: String?): Usage {
+        val m = max?.trim()?.toIntOrNull()
+        val a = active?.trim()?.toIntOrNull() ?: return Usage.UNKNOWN
+        return when {
+            a <= 0 -> Usage.FREE
+            m == null || m <= 0 -> Usage.PARTIAL
+            a >= m -> Usage.FULL
+            else -> Usage.PARTIAL
+        }
+    }
+
+    fun usageText(active: String?, max: String?): String {
+        val m = max?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+        val a = active?.trim()?.toIntOrNull()
+        return when (usage(active, max)) {
+            Usage.FREE -> "frei"
+            Usage.FULL -> "in Benutzung ($a von $m)"
+            Usage.PARTIAL -> if (m != null) "$a von $m belegt – noch frei" else "$a in Benutzung"
+            Usage.UNKNOWN -> "Belegung unbekannt"
+        }
+    }
+
     const val MSG_FORMAT = "Sender hakt – versuche es im anderen Format (HLS/TS) …"
     fun msgReconnect(n: Int) = "Verbindung unterbrochen – verbinde neu ($n/5) …"
     fun msgBackup(title: String) = "Sender fällt aus – wechsle auf „$title“"

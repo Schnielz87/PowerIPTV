@@ -288,6 +288,12 @@ input:focus { border-color: #2EE59D; background: #172438; }
 .choose-list { max-height: 700px; }
 .choose-row { height: 74px; padding: 0 26px; border-radius: 16px; display: flex; align-items: center; font-size: 26px; margin-bottom: 6px; background: #172438; }
 .choose-row.active { color: #2EE59D; }
+.choose-row .usage { margin-left: auto; padding-left: 24px; font-size: 21px; white-space: nowrap; display: flex; align-items: center; color: #8D9AB3; }
+.choose-row .usage::before { content: ''; width: 14px; height: 14px; border-radius: 50%; background: currentColor; margin-right: 10px; }
+.choose-row .usage.free { color: #3DDC84; }
+.choose-row .usage.partial { color: #FFC107; }
+.choose-row .usage.full { color: #FF5252; }
+.choose-row.focused .usage { background: rgba(6, 11, 22, .82); padding: 6px 16px; border-radius: 999px; }
 .choose-row.focused { background: #3A9BDC; color: #fff; }
 .pin-input { text-align: center; letter-spacing: 12px; font-size: 40px; }
 

@@ -41,7 +41,7 @@ const c = [];
 c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Portiva – PowerIPTV', bold: true, size: 64, color: '1E3A5F' })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 }, children: [new TextRun({ text: 'Bedienungsanleitung', size: 40, color: CYAN })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [t('Für Handy, Tablet, Fire TV und Android TV')] }));
-c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.241 · Dezember 2026', color: '666666' })] }));
+c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.242 · Dezember 2026', color: '666666' })] }));
 c.push(new Paragraph({ children: [new PageBreak()] }));
 c.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [t('Inhalt')] }));
 c.push(new TableOfContents('Inhalt', { hyperlink: true, headingStyleRange: '1-2' }));
@@ -109,6 +109,7 @@ c.push(p('Die Listen werden automatisch alle 24 Stunden aktualisiert; über das 
 c.push(h1('4. Startseite'));
 c.push(bullet([b('Kopfzeile: '), t('Logo, Benutzer-Männchen, Cast, Suche, Aktualisieren und VPN-Status – gleich groß und gleichmäßig verteilt.')]));
 c.push(bullet([b('Benutzer-Männchen (oben neben dem Logo): '), t('antippen → Liste aller Zugänge; der aktive ist blau mit Haken markiert. Ein Tipp auf einen anderen Zugang wechselt sofort. Bearbeiten und Löschen gibt es nur unter „Benutzer wechseln“.')]));
+c.push(tip('Schaut gerade jemand? In derselben Liste steht unter jedem Xtream-Zugang, ob er gerade benutzt wird – Portiva fragt dafür beim Öffnen der Liste direkt beim Anbieter nach, das klappt also auch unterwegs: grün „frei“, gelb „1 von 2 belegt – noch frei“, rot „in Benutzung (1 von 1)“, grau „Belegung unbekannt“ (Anbieter meldet es nicht). Man sieht nur, dass geschaut wird, nicht wer oder was. Nach dem Ausschalten zeigt der Anbieter oft noch 1–2 Minuten „in Benutzung“. Bei M3U-Links gibt es diese Angabe nicht. Gleich auf Handy, Fernseher, Fire TV, Samsung, Windows und iPhone.'));
 c.push(bullet([b('Große Kacheln: '), t('Live TV, Filme, Serien.')]));
 c.push(bullet([b('Mitteilung vom Anbieter: '), t('schickt dein IPTV-Anbieter eine Nachricht (z.B. Wartung, Verlängerung), erscheint sie beim Start einmal als Hinweis und bleibt danach im Konto-Bereich der Startseite lesbar (Windows: Feld „✉ Mitteilung vom Anbieter“, Samsung-TV/Fire TV: Kachel unter „Mehr“, Enigma2: in der Kopfzeile). Eine neue oder geänderte Mitteilung wird wieder einmal angezeigt. Gilt für alle Geräte.')]));
 c.push(bullet([b('Kleine Kacheln: '), t('Suche, Programmführer, Mediathek, Favoriten, Aufnahmen, Downloads, Empfehlungen, Multi-View, VPN, Einstellungen.')]));

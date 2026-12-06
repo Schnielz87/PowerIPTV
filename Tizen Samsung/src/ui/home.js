@@ -4,7 +4,8 @@ import { h, clear, dateDE, toast, storage } from '../util';
 import { focusable, getFocus, setFocus } from '../focus';
 import { app, go, choose, activateProfile, askPin, showServerMessage } from '../app';
 import { profiles, parental } from '../store';
-import { T } from '../sources';
+import { T, createSource } from '../sources';
+import { usageInfo } from '../rules';
 import { updates } from '../update';
 import { topbar, iconButton, imgDiv, ICON, itemCard } from './common';
 import { KEY } from '../keys';
@@ -107,10 +108,27 @@ export default function home() {
     updateTile.classList.toggle('highlight', !!av);
   }
 
+  /** Belegung je Zugang: fragt den Anbieter, wie viele Verbindungen gerade offen sind (nur Xtream). */
+  function usageLine(p) {
+    if (p.type !== 'XTREAM') return null;
+    const line = h('div.usage.checking', null, 'prüfe Belegung …');
+    let done = false;
+    const show = (acc) => {
+      if (done) return;
+      done = true;
+      const u = usageInfo(acc);
+      line.className = 'usage ' + u.cls;
+      line.textContent = u.text;
+    };
+    setTimeout(() => show(null), 10000);
+    Promise.resolve(createSource(p).accountInfo()).then(show, () => show(null));
+    return line;
+  }
+
   function quickSwitch() {
     const all = profiles.list();
     choose('Benutzer wechseln', all.map((p) => ({
-      label: p.name, active: app.profile && app.profile.id === p.id,
+      label: p.name, active: app.profile && app.profile.id === p.id, sub: usageLine(p),
       onSelect: () => {
         if (app.profile && app.profile.id === p.id) return;
         activateProfile(p);

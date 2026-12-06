@@ -113,10 +113,8 @@ struct HomeView: View {
         }
         .background(Brand.background.ignoresSafeArea())
         .navigationBarHidden(true)
-        .confirmationDialog("Benutzer wechseln", isPresented: $showSwitch) {
-            ForEach(app.profiles) { p in
-                Button(p.id == app.profile?.id ? "✓ \(p.name)" : p.name) { app.activate(p) }
-            }
+        .sheet(isPresented: $showSwitch) {
+            ProfileSwitchSheet().environmentObject(app).presentationDetents([.medium, .large])
         }
     }
 
@@ -156,5 +154,75 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 90)
         .background(RoundedRectangle(cornerRadius: 16).fill(Brand.surface))
+    }
+}
+
+/**
+ * Benutzer wechseln mit Belegung: fragt beim Oeffnen jeden Xtream-Zugang beim Anbieter ab
+ * (gruen frei, gelb teilweise belegt, rot in Benutzung, grau unbekannt).
+ */
+struct ProfileSwitchSheet: View {
+    @EnvironmentObject var app: AppState
+    @Environment(\.dismiss) private var dismiss
+    @State private var usage: [String: AccountInfo?] = [:]
+
+    var body: some View {
+        NavigationStack {
+            List(app.profiles) { p in
+                Button {
+                    if p.id != app.profile?.id { app.activate(p) }
+                    dismiss()
+                } label: {
+                    HStack {
+                        Image(systemName: "person.fill").foregroundColor(p.id == app.profile?.id ? Brand.cyan : .secondary)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(p.name).fontWeight(p.id == app.profile?.id ? .bold : .regular)
+                                .foregroundColor(p.id == app.profile?.id ? Brand.cyan : .white)
+                            if p.type == .XTREAM { usageLine(p) }
+                        }
+                        Spacer()
+                        if p.id == app.profile?.id { Image(systemName: "checkmark").foregroundColor(Brand.cyan) }
+                    }
+                }
+                .listRowBackground(Brand.surface)
+            }
+            .scrollContentBackground(.hidden)
+            .background(Brand.background)
+            .navigationTitle("Benutzer wechseln")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
+        }
+        .task { await load() }
+    }
+
+    @ViewBuilder private func usageLine(_ p: Profile) -> some View {
+        let (text, color): (String, Color) = {
+            guard let entry = usage[p.id] else { return ("prüfe Belegung …", .secondary) }
+            guard let acc = entry, let active = acc.activeConnections else { return ("Belegung unbekannt", .secondary) }
+            let max = acc.maxConnections ?? 0
+            if active <= 0 { return ("frei", .green) }
+            if max <= 0 { return ("\(active) in Benutzung", .yellow) }
+            if active >= max { return ("in Benutzung (\(active) von \(max))", .red) }
+            return ("\(active) von \(max) belegt – noch frei", .yellow)
+        }()
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(text).font(.caption).foregroundColor(color)
+        }
+    }
+
+    @MainActor private func load() async {
+        usage = [:]
+        let list = app.profiles.filter { $0.type == .XTREAM }
+        await withTaskGroup(of: (String, AccountInfo?).self) { group in
+            for p in list {
+                group.addTask {
+                    let src = makeSource(p, liveExt: { "ts" })
+                    let info = try? await src.authenticate()
+                    return (p.id, info)
+                }
+            }
+            for await (id, info) in group { usage[id] = .some(info) }
+        }
     }
 }
