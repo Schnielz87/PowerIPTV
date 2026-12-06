@@ -343,15 +343,19 @@ private fun ProfileSwitcher(app: AppState) {
     LaunchedEffect(open) {
         if (!open) return@LaunchedEffect
         usage.clear()
-        kotlinx.coroutines.coroutineScope {
-            profiles.filter { it.type == com.poweriptv.app.data.ProfileType.XTREAM }.forEach { p ->
-                launch {
-                    val info = kotlinx.coroutines.withTimeoutOrNull(10_000) {
-                        runCatching { com.poweriptv.desktop.data.createSource(p).accountInfo() }.getOrNull()
+        // Solange die Liste offen ist: alle 5 Sekunden neu fragen (alter Stand bleibt bis zur Antwort stehen)
+        while (true) {
+            kotlinx.coroutines.coroutineScope {
+                profiles.filter { it.type == com.poweriptv.app.data.ProfileType.XTREAM }.forEach { p ->
+                    launch {
+                        val info = kotlinx.coroutines.withTimeoutOrNull(8_000) {
+                            runCatching { com.poweriptv.desktop.data.createSource(p).accountInfo() }.getOrNull()
+                        }
+                        usage[p.id] = info?.let { "${it.activeConnections}|${it.maxConnections}" } ?: "?|?"
                     }
-                    usage[p.id] = info?.let { "${it.activeConnections}|${it.maxConnections}" } ?: "?|?"
                 }
             }
+            kotlinx.coroutines.delay(5_000)
         }
     }
     Box {

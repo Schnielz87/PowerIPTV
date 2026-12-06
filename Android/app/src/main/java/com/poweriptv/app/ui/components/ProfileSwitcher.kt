@@ -57,13 +57,17 @@ fun ProfileSwitcher(container: AppContainer, onSwitched: (Profile) -> Unit) {
     LaunchedEffect(open) {
         if (!open) return@LaunchedEffect
         usage.clear()
-        coroutineScope {
-            profiles.filter { it.type == ProfileType.XTREAM }.map { p ->
-                async {
-                    val info = withTimeoutOrNull(10_000) { runCatching { container.createSource(p).accountInfo() }.getOrNull() }
-                    usage[p.id] = info?.let { "${it.activeConnections}|${it.maxConnections}" } ?: "?|?"
-                }
-            }.awaitAll()
+        // Solange die Liste offen ist: alle 5 Sekunden neu fragen (alter Stand bleibt bis zur Antwort stehen)
+        while (true) {
+            coroutineScope {
+                profiles.filter { it.type == ProfileType.XTREAM }.map { p ->
+                    async {
+                        val info = withTimeoutOrNull(8_000) { runCatching { container.createSource(p).accountInfo() }.getOrNull() }
+                        usage[p.id] = info?.let { "${it.activeConnections}|${it.maxConnections}" } ?: "?|?"
+                    }
+                }.awaitAll()
+            }
+            kotlinx.coroutines.delay(5_000)
         }
     }
     Box {

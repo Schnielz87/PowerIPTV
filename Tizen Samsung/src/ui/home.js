@@ -108,20 +108,31 @@ export default function home() {
     updateTile.classList.toggle('highlight', !!av);
   }
 
-  /** Belegung je Zugang: fragt den Anbieter, wie viele Verbindungen gerade offen sind (nur Xtream). */
+  /**
+   * Belegung je Zugang: fragt den Anbieter, wie viele Verbindungen gerade offen sind (nur Xtream).
+   * Solange die Liste offen ist, alle 5 Sekunden neu; der alte Stand bleibt bis zur Antwort stehen.
+   */
   function usageLine(p) {
     if (p.type !== 'XTREAM') return null;
     const line = h('div.usage.checking', null, 'prüfe Belegung …');
-    let done = false;
+    const src = createSource(p);
+    let busy = false;
     const show = (acc) => {
-      if (done) return;
-      done = true;
       const u = usageInfo(acc);
       line.className = 'usage ' + u.cls;
       line.textContent = u.text;
     };
-    setTimeout(() => show(null), 10000);
-    Promise.resolve(createSource(p).accountInfo()).then(show, () => show(null));
+    const ask = () => {
+      if (busy) return;
+      busy = true;
+      let answered = false;
+      const answer = (acc) => { if (answered) return; answered = true; busy = false; show(acc); };
+      setTimeout(() => answer(null), 8000);
+      Promise.resolve(src.accountInfo()).then(answer, () => answer(null));
+    };
+    // Liste geschlossen -> aufhoeren
+    const timer = setInterval(() => { if (document.body.contains(line)) ask(); else clearInterval(timer); }, 5000);
+    ask();
     return line;
   }
 

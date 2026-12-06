@@ -192,7 +192,13 @@ struct ProfileSwitchSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Schließen") { dismiss() } } }
         }
-        .task { await load() }
+        .task {
+            // Solange die Liste offen ist: alle 5 Sekunden neu fragen (endet beim Schliessen automatisch)
+            while !Task.isCancelled {
+                await load()
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+            }
+        }
     }
 
     @ViewBuilder private func usageLine(_ p: Profile) -> some View {
@@ -212,7 +218,6 @@ struct ProfileSwitchSheet: View {
     }
 
     @MainActor private func load() async {
-        usage = [:]
         let list = app.profiles.filter { $0.type == .XTREAM }
         await withTaskGroup(of: (String, AccountInfo?).self) { group in
             for p in list {
