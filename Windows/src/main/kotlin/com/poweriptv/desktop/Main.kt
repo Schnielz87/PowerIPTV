@@ -137,6 +137,9 @@ private fun Root(app: AppState) {
         SplashScreen(playSound = app.settings.value.introSound) { app.splashDone = true }
         return
     }
+    // Jede Seite behaelt ihren Stand (gewaehlter Reiter, Suche, Scroll-Position), solange sie im Verlauf liegt:
+    // Zurueck aus einem Film fuehrt genau dorthin, wo man herkam (vorher wurde die Seite neu aufgebaut).
+    val saveable = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxSize()) {
             if (app.profile != null) NavRail(app)
@@ -145,7 +148,7 @@ private fun Root(app: AppState) {
                 var settingsUnlocked by androidx.compose.runtime.remember(app.screen) { androidx.compose.runtime.mutableStateOf(false) }
                 if (protectedScreen && !settingsUnlocked && app.parental.settingsNeedPin()) {
                     com.poweriptv.desktop.ui.PinDialog(app.parental, onDismiss = { app.back() }) { settingsUnlocked = true }
-                } else when (val s = app.screen) {
+                } else saveable.SaveableStateProvider(app.screenKey) { when (val s = app.screen) {
                     Screen.Home -> HomeScreen(app)
                     is Screen.Browse -> BrowseScreen(app, s.type)
                     Screen.Favorites -> FavoritesScreen(app)
@@ -162,7 +165,7 @@ private fun Root(app: AppState) {
                     Screen.MultiView -> com.poweriptv.desktop.ui.screens.MultiViewScreen(app)
                     Screen.Update -> com.poweriptv.desktop.ui.screens.UpdateScreen(app)
                     is Screen.Detail -> DetailScreen(app, s.item)
-                }
+                } }
             }
         }
         app.playing?.let { req -> PlayerScreen(app, req) }

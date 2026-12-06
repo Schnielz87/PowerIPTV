@@ -129,7 +129,7 @@ fun BrowseScreen(app: AppState, type: ContentType) {
     var allItems by remember(type, app.dataVersion) { mutableStateOf<List<ContentItem>?>(null) }
     var wantAll by remember(type) { mutableStateOf(false) }
     var searchError by remember(type) { mutableStateOf<String?>(null) }
-    var query by remember(type) { mutableStateOf("") }
+    var query by androidx.compose.runtime.saveable.rememberSaveable(type) { mutableStateOf("") }
     var appliedQuery by remember(type) { mutableStateOf("") }
     var searchEverywhere by remember(type) { mutableStateOf(false) }
     var showFilter by remember { mutableStateOf(false) }
@@ -323,7 +323,9 @@ fun BrowseScreen(app: AppState, type: ContentType) {
 private fun ContentGrid(app: AppState, type: ContentType, list: List<ContentItem>, favKeys: Set<String>, watched: Set<String>, resetKey: String) {
     val lib = app.library ?: return
     val gridState = rememberLazyGridState()
-    LaunchedEffect(resetKey) { gridState.scrollToItem(0) }
+    // Nach oben nur bei echtem Wechsel (andere Kategorie/Suche) – nicht beim Zurueckkommen aus einem Film
+    var lastReset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(resetKey) }
+    LaunchedEffect(resetKey) { if (resetKey != lastReset) { lastReset = resetKey; gridState.scrollToItem(0) } }
     if (type == ContentType.LIVE) {
         LiveGrid(app, list, favKeys, gridState)
     } else {

@@ -55,7 +55,7 @@ fun FavoritesScreen(app: AppState) {
     val pUnl by app.parental.sessionUnlocked.collectAsState()
     val watched by lib.watched.collectAsState()
     // Reiter: Favoriten + eigene Listen (wie Android „Favoriten & Listen“)
-    var tab by remember { mutableStateOf("default") }
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("default") }
     var renameFor by remember { mutableStateOf<com.poweriptv.desktop.data.FavoriteList?>(null) }
     var deleteFor by remember { mutableStateOf<com.poweriptv.desktop.data.FavoriteList?>(null) }
     var newList by remember { mutableStateOf(false) }

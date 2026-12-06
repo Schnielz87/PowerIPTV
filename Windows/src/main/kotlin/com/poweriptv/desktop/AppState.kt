@@ -70,6 +70,8 @@ class AppState(val window: WindowState) {
 
     private val stack = mutableStateListOf<Screen>(Screen.Home)
     val screen: Screen get() = stack.last()
+    /** Schluessel fuer den gemerkten Seitenstand: Position im Verlauf + Seite. */
+    val screenKey: String get() = "${stack.lastIndex}|${stack.last()}"
     val canGoBack: Boolean get() = stack.size > 1
 
     var playing by mutableStateOf<PlayRequest?>(null)
