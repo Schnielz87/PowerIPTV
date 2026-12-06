@@ -59,11 +59,27 @@ class DesktopVpn(private val settings: SettingsStore) {
     /** Ist unser Tunnel ("portiva") aktiv? */
     private fun tunnelUp(): Boolean = interfaces().any { (it.name + " " + it.displayName).lowercase().contains(TUNNEL) && it.isUp }
 
-    /** Ist irgendein VPN aktiv (auch eines anderen Anbieters, z.B. NordVPN, Surfshark)? */
-    fun isSystemVpnActive(): Boolean = interfaces().any { n ->
+    /**
+     * Aktive VPN-Adapter (auch anderer Anbieter, z.B. NordVPN, Surfshark, ProtonVPN). Gezaehlt wird nur ein Adapter,
+     * der eingeschaltet ist UND eine IPv4-Adresse hat (ein verbundenes VPN hat immer eine). Windows-eigene
+     * Tunnel-Adapter (Teredo, ISATAP, 6to4, IP-HTTPS) sowie Hyper-V/WSL/VirtualBox/VMware zaehlen nicht –
+     * die fuehrten vorher zu "VPN aktiv", obwohl keins lief.
+     */
+    fun detectedVpnAdapters(): List<String> = interfaces().filter { n ->
         val d = (n.name + " " + n.displayName).lowercase()
-        n.isUp && !n.isLoopback && listOf("wireguard", "wintun", "tap-windows", "tap-nord", "openvpn", "nordlynx", "vpn", "tunnel", TUNNEL).any { it in d }
-    }
+        n.isUp && !n.isLoopback && hasIpv4(n) &&
+            VPN_WORDS.any { it in d } && NOT_VPN.none { it in d }
+    }.map { it.displayName ?: it.name }
+
+    fun isSystemVpnActive(): Boolean = detectedVpnAdapters().isNotEmpty()
+
+    /** Alle eingeschalteten Netzwerkadapter (Name + ob IPv4) – fuers Protokoll, ohne Adressen. */
+    fun adapterSummary(): String = interfaces().filter { it.isUp && !it.isLoopback }
+        .joinToString("; ") { "${it.displayName ?: it.name}${if (hasIpv4(it)) " (IPv4)" else ""}" }
+
+    private fun hasIpv4(n: NetworkInterface): Boolean = runCatching {
+        n.inetAddresses.toList().any { it is java.net.Inet4Address && !it.isLinkLocalAddress && !it.isLoopbackAddress }
+    }.getOrDefault(false)
 
     private fun interfaces(): List<NetworkInterface> = runCatching { NetworkInterface.getNetworkInterfaces().toList() }.getOrDefault(emptyList())
 
@@ -113,6 +129,14 @@ class DesktopVpn(private val settings: SettingsStore) {
     companion object {
         private const val CONFIG = "wireguard"
         private const val TUNNEL = "portiva"
+        private val VPN_WORDS = listOf(
+            "vpn", "wireguard", "wintun", "tap-windows", "tap-nord", "openvpn", "nordlynx", "proton", "mullvad",
+            "surfshark", "expressvpn", "cyberghost", "anyconnect", "globalprotect", "fortinet", "forticlient", "portiva",
+        )
+        private val NOT_VPN = listOf(
+            "teredo", "isatap", "6to4", "ip-https", "pseudo", "hyper-v", "vethernet", "virtualbox", "vmware", "wsl",
+            "bluetooth", "kernel debug", "loopback", "wi-fi direct",
+        )
         const val DOWNLOAD_URL = "https://download.wireguard.com/windows-client/wireguard-installer.exe"
     }
 }

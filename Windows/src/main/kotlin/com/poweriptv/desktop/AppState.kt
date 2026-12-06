@@ -192,6 +192,14 @@ class AppState(val window: WindowState) {
         }
         com.poweriptv.desktop.data.NetConfig.userAgent = settings.value.userAgent
         com.poweriptv.desktop.data.NetConfig.allowed = { !settings.value.vpnRequired || vpn.isProtected() }
+        // Netzwerk/VPN ins Protokoll (nur Adapternamen, keine Adressen) – z.B. um "VPN aktiv" nachvollziehen zu koennen
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val found = vpn.detectedVpnAdapters()
+                com.poweriptv.app.util.DiagLog.log("VPN", if (found.isEmpty()) "Kein VPN-Adapter aktiv" else "Aktiver VPN-Adapter: ${found.joinToString()}")
+                com.poweriptv.app.util.DiagLog.log("Netz", "Eingeschaltete Adapter: ${vpn.adapterSummary()}")
+            }
+        }
         scope.launch { settings.state.collect { com.poweriptv.desktop.data.NetConfig.userAgent = it.userAgent } }
         if (settings.value.vpnAutoConnect && vpn.hasConfig.value && !vpn.isProtected()) scope.launch { vpn.connect() }
         updates.startAutoCheck()

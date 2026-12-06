@@ -230,7 +230,7 @@ fun VpnScreen(app: AppState) {
                     when {
                         state == VpnState.CONNECTING -> "Verbinde …"
                         state == VpnState.CONNECTED -> "Geschützt (Portiva VPN)"
-                        external && protected -> "Geschützt (externes VPN)"
+                        external && protected -> "Geschützt (externes VPN: ${vpn.detectedVpnAdapters().joinToString()})"
                         state == VpnState.ERROR -> "Verbindungsfehler"
                         else -> "Nicht geschützt"
                     },
@@ -273,7 +273,7 @@ fun VpnScreen(app: AppState) {
             ToggleRow("Kill-Switch (VPN erzwingen)", settings.vpnRequired, "Blockiert Login, Playlisten, Streams und Bilder, solange kein VPN verbunden ist.") { v -> app.settings.update { it.copy(vpnRequired = v) } }
             ToggleRow("Beim App-Start automatisch verbinden", settings.vpnAutoConnect) { v -> app.settings.update { it.copy(vpnAutoConnect = v) } }
             ToggleRow(
-                "Externe VPN-Apps akzeptieren" + if (vpn.isSystemVpnActive()) " (Aktuell erkannt)" else "", settings.acceptExternalVpn,
+                "Externe VPN-Apps akzeptieren" + vpn.detectedVpnAdapters().takeIf { it.isNotEmpty() }?.let { " (erkannt: ${it.joinToString()})" }.orEmpty(), settings.acceptExternalVpn,
                 "Ein VPN einer anderen App (z.B. NordVPN, Surfshark) zählt für den Kill-Switch ebenfalls als Schutz.",
             ) { v -> app.settings.update { it.copy(acceptExternalVpn = v) } }
             Text("Hinweis: Unter Windows schützt das VPN den ganzen PC (Split-Tunneling nur für Portiva gibt es bei WireGuard für Windows nicht).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
