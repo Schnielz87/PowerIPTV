@@ -71,11 +71,17 @@ data class SyncResume(
     val ep: SyncEpisode? = null,
 )
 
+/** "Zuletzt gesehen" (Filme, Serien, Sender) fuer die Startseite: Zeitpunkt; del = auf einem Geraet entfernt. */
+@Serializable
+data class SyncRecent(val k: String, val ts: Long = 0, val del: Boolean = false, val item: SyncItem? = null)
+
 @Serializable
 data class SyncData(
     val v: Int = SYNC_VERSION,
     val lists: List<SyncList> = emptyList(),
     val resume: List<SyncResume> = emptyList(),
+    /** Neu (aeltere Geraete kennen es nicht und lassen es einfach weg). */
+    val recent: List<SyncRecent> = emptyList(),
 )
 
 /** Anfrage an /portiva/sync: Kennung des Zugangs + eigener Stand. Antwort: zusammengefuehrter Stand. */
@@ -176,7 +182,18 @@ object SyncCore {
                 else -> cur.copy(item = cur.item ?: r.item, ep = cur.ep ?: r.ep)
             }
         }
+        val recent = LinkedHashMap<String, SyncRecent>()
+        (a.recent + b.recent).forEach { r ->
+            val cur = recent[r.k]
+            recent[r.k] = when {
+                cur == null -> r
+                newer(r.ts, r.del, cur.ts, cur.del) -> r.copy(item = r.item ?: cur.item)
+                else -> cur.copy(item = cur.item ?: r.item)
+            }
+        }
         return SyncData(
+            recent = recent.values.filterNot { it.del && it.ts in 1 until cutoff }
+                .sortedByDescending { it.ts }.take(RECENT_MAX),
             lists = lists.values
                 .filterNot { it.del && it.ts in 1 until cutoff }
                 .map { l -> l.copy(items = l.items.filterNot { it.del && it.ts in 1 until cutoff }) },
@@ -184,12 +201,16 @@ object SyncCore {
         )
     }
 
+    /** Hoechstzahl "Zuletzt gesehen"-Eintraege (inkl. Loesch-Markierungen) im Abgleich. */
+    const val RECENT_MAX = 300
+
     /** Wie viele Eintraege kamen durch den Abgleich neu dazu bzw. wurden entfernt (fuer die Meldung). */
     fun changes(before: SyncData, after: SyncData): Pair<Int, Int> {
         fun present(d: SyncData) = d.lists.filterNot { it.del }.flatMap { l -> l.items.filterNot { it.del }.map { "${l.id}|${it.k}" } }.toSet()
         val b = present(before)
         val a = present(after)
-        val res = after.resume.count { r -> before.resume.none { it.k == r.k && it.ts >= r.ts } }
+        val res = after.resume.count { r -> before.resume.none { it.k == r.k && it.ts >= r.ts } } +
+            after.recent.count { r -> !r.del && before.recent.none { it.k == r.k && it.ts >= r.ts } }
         return ((a - b).size + res) to (b - a).size
     }
 }

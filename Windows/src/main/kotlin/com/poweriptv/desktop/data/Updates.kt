@@ -87,15 +87,18 @@ class DesktopUpdates(private val scope: CoroutineScope, currentVersion: String) 
         _status.value = "Lade ${r.tag} …"
         scope.launch {
             val file = File(System.getProperty("java.io.tmpdir"), "Portiva-Update/Portiva-Windows-Setup-${r.tag}.exe")
+            com.poweriptv.app.util.DiagLog.log("Update", "Lade ${r.tag}")
+            val t0 = System.currentTimeMillis()
             runCatching { checker.download(url, file) { done, total -> if (total > 0) _progress.value = done.toFloat() / total } }
                 .onSuccess {
+                    com.poweriptv.app.util.DiagLog.log("Update", "${r.tag} geladen: ${file.length() / 1_000_000} MB in ${(System.currentTimeMillis() - t0) / 1000} s, Installation wird nach dem Beenden gestartet")
                     _progress.value = null
                     _status.value = "Installation wird gestartet …"
                     runCatching { startInstallerAfterExit(file) }
                         .onSuccess { onReadyToInstall?.invoke() }
                         .onFailure { e -> _status.value = "Installer konnte nicht gestartet werden: ${e.message}" }
                 }
-                .onFailure { _progress.value = null; _status.value = it.message ?: "Download fehlgeschlagen" }
+                .onFailure { _progress.value = null; _status.value = it.message ?: "Download fehlgeschlagen"; com.poweriptv.app.util.DiagLog.log("Update", "Download fehlgeschlagen: ${it.javaClass.simpleName}: ${it.message}") }
         }
     }
 

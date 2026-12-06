@@ -55,7 +55,14 @@ class SyncManager(private val c: AppContainer) {
                 ContentType.LIVE -> null
             }
         }
-        return SyncData(lists = c.favorites.exportSync(p.id), resume = resume)
+        // Zuletzt gesehen (auch Sender) mit Zeitpunkt; ohne Zeitpunkt (aus aelteren Versionen) nach Reihenfolge
+        val stamps = c.history.stamps(p.id)
+        val now = System.currentTimeMillis()
+        val history = c.history.itemsFor(p.id)
+        val recent = history.mapIndexed { i, item ->
+            com.poweriptv.app.link.SyncRecent(item.key, stamps[item.key]?.takeIf { it > 0 } ?: (now - 86_400_000L - i * 60_000L), false, item.toSync())
+        } + stamps.filter { (k, v) -> v < 0 && history.none { it.key == k } }.map { (k, v) -> com.poweriptv.app.link.SyncRecent(k, -v, true) }
+        return SyncData(lists = c.favorites.exportSync(p.id), resume = resume, recent = recent)
     }
 
     private fun episodeUrl(src: ContentSource, e: SyncEpisode): String =
@@ -100,6 +107,8 @@ class SyncManager(private val c: AppContainer) {
             }
         }
         c.history.addSynced(p.id, added.sortedByDescending { it.first }.map { it.second })
+        // Startseite "Zuletzt gesehen" (Filme, Serien, Sender) wie auf den anderen Geraeten
+        c.history.applySyncedRecent(p.id, merged.recent) { it.toContent() }
     }
 
     /** Server-Seite (/portiva/sync, Hintergrund-Thread). null = Benutzer hier nicht eingerichtet. */

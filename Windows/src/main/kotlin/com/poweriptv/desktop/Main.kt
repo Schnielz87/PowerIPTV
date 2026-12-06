@@ -60,7 +60,14 @@ import javax.sound.sampled.AudioSystem
 val AppVersion: String = System.getProperty("jpackage.app-version") ?: "dev"
 
 fun main() {
-    portivaApp()
+    // Protokoll fuer die Fehlersuche (wie Android) – auch ein Absturz beim Start landet darin
+    runCatching { com.poweriptv.app.util.DiagLog.init(com.poweriptv.desktop.data.AppDirs.root, AppVersion) }
+    try {
+        portivaApp()
+    } catch (e: Throwable) {
+        com.poweriptv.app.util.DiagLog.crash(e, "Start/Oberfläche")
+        throw e
+    }
     // Alle Hintergrund-Threads (VLC, Portiva Link, Sync) sicher beenden – sonst bleibt der Prozess haengen
     // und ein Update-Installer kann die Programmdateien nicht sauber ersetzen ("Failed to launch JVM").
     kotlin.system.exitProcess(0)

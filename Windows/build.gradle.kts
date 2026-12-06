@@ -29,6 +29,7 @@ sourceSets {
             include(
                 "com/poweriptv/desktop/**",
                 "com/poweriptv/app/data/DesktopBase64.kt",
+                "com/poweriptv/app/util/DesktopDiagLog.kt",
                 "com/poweriptv/app/data/Models.kt",
                 "com/poweriptv/app/data/ContentSource.kt",
                 "com/poweriptv/app/data/JsonExt.kt",

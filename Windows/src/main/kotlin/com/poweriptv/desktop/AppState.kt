@@ -276,7 +276,14 @@ class AppState(val window: WindowState) {
 
     fun loadEpg(force: Boolean = false) {
         val src = source ?: return
-        scope.launch(Dispatchers.IO) { epg.ensureLoaded(src, force) }
+        scope.launch(Dispatchers.IO) {
+            epg.ensureLoaded(src, force)
+            when (val st = epg.state.value) {
+                is com.poweriptv.app.data.EpgState.Ready -> com.poweriptv.app.util.DiagLog.log("EPG", "Geladen: ${st.channels} Sender, ${st.programmes} Sendungen")
+                is com.poweriptv.app.data.EpgState.Error -> com.poweriptv.app.util.DiagLog.log("EPG", "Fehler: ${st.message}")
+                else -> Unit
+            }
+        }
     }
 
     /** Aufnahme oder Download vom PC abspielen. */
@@ -357,6 +364,7 @@ class AppState(val window: WindowState) {
     fun playerController(): com.poweriptv.desktop.player.PlayerController =
         player ?: com.poweriptv.desktop.player.PlayerController(settings.value.networkCaching, settings.value.hardwareDecoding)
             .apply {
+                diagName = "Player"
                 setVolumeTo(settings.value.volume)
                 tuning = { settings.value.sharpen } // Bildschaerfe (wie Android)
             }.also { player = it }
@@ -411,7 +419,7 @@ class AppState(val window: WindowState) {
         if (!canSync(p)) return "Mit einer lokalen M3U-Datei ist kein Abgleich möglich."
         progress("Suche Geräte im Heimnetz …")
         val devices = com.poweriptv.app.link.LinkClient.discover(link.port, extraHosts = settings.value.linkHosts)
-        if (devices.isEmpty()) return "Kein anderes Gerät mit Portiva gefunden.\nIm gleichen Netzwerk? Portiva dort geöffnet?"
+        if (devices.isEmpty()) { com.poweriptv.app.util.DiagLog.log("Sync", "Kein anderes Gerät gefunden"); return "Kein anderes Gerät mit Portiva gefunden.\nIm gleichen Netzwerk? Portiva dort geöffnet?" }
         val done = mutableListOf<String>(); val failed = mutableListOf<String>()
         var added = 0; var removed = 0
         devices.forEach { d ->
@@ -437,6 +445,7 @@ class AppState(val window: WindowState) {
             }
         }
         lastSyncChanges = added + removed
+        com.poweriptv.app.util.DiagLog.log("Sync", "${devices.size} Geräte gefunden (${devices.joinToString { "${it.name} ${it.platform}" }}), abgeglichen: ${done.size}, Fehler: ${failed.joinToString("; ")}")
         return buildString {
             if (done.isEmpty()) append("Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und Portiva geöffnet sein.")
             else {

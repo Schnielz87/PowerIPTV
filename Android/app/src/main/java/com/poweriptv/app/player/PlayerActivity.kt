@@ -306,6 +306,16 @@ class PlayerActivity : ComponentActivity() {
                 if (state == Player.STATE_READY) {
                     error = null; rescue.recovered()
                     if (!exoReadyLogged) { exoReadyLogged = true; com.poweriptv.app.util.DiagLog.log("Player", "Bereit nach ${System.currentTimeMillis() - exoStartedAt} ms") }
+                    // Ende eines Nachladens: wie lange stand das Bild?
+                    if (rebufSince > 0) {
+                        val ms = System.currentTimeMillis() - rebufSince
+                        rebufSince = 0L
+                        if (ms >= 1000) com.poweriptv.app.util.DiagLog.log("Player", "Läuft weiter nach ${ms / 1000} s Nachladen (Nr. $rebufCount)")
+                    }
+                }
+                // Nachladen waehrend der Wiedergabe = Daten kommen nicht schnell genug (Netz/Anbieter)
+                if (state == Player.STATE_BUFFERING && exoReadyLogged && rebufSince == 0L) {
+                    rebufSince = System.currentTimeMillis(); rebufCount++
                 }
                 // Aufnahme ist zu Ende -> wieder normal live schauen
                 if (state == Player.STATE_ENDED && current()?.live == true && watchingRecording) { play(container.playIndex); return }
@@ -854,6 +864,8 @@ class PlayerActivity : ComponentActivity() {
 
     private var exoStartedAt = 0L
     private var exoReadyLogged = false
+    private var rebufSince = 0L
+    private var rebufCount = 0
     private var tracksLogged = false
 
     private fun switchToVlc(force: Boolean = false, reason: String = "", userChoice: Boolean = false): Boolean {
@@ -1358,7 +1370,7 @@ class PlayerActivity : ComponentActivity() {
         // Filme/Serien: an der zuletzt gesehenen Stelle weitermachen
         val resumeAt = if (entry.live) 0L else container.resume.get(entry.url)
         if (resumeAt > 0) toast = "▶ Weiter ab ${formatTime(resumeAt)}"
-        exoStartedAt = System.currentTimeMillis(); exoReadyLogged = false; tracksLogged = false
+        exoStartedAt = System.currentTimeMillis(); exoReadyLogged = false; tracksLogged = false; rebufSince = 0L; rebufCount = 0
         com.poweriptv.app.util.DiagLog.log("Player", "Start „${entry.title}“ ${if (entry.live) "Live" else "Film/Folge"}${if (resumeAt > 0) " ab ${formatTime(resumeAt)}" else ""} – $playUrl")
         withSwitch {
             if (resumeAt > 0) player.setMediaItem(builder.build(), resumeAt) else player.setMediaItem(builder.build())

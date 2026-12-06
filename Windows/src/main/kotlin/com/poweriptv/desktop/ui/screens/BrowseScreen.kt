@@ -376,7 +376,7 @@ private fun LiveGrid(app: AppState, list: List<ContentItem>, favKeys: Set<String
     val settings = app.settings.value
     // Ein Vorschau-Player fuer die ganze Seite; wird vor dem Vollbild gestoppt (viele Anbieter erlauben nur 1 Verbindung)
     val ctl = remember {
-        com.poweriptv.desktop.player.PlayerController(settings.networkCaching, settings.hardwareDecoding).apply { setVolumeTo(settings.volume) }
+        com.poweriptv.desktop.player.PlayerController(settings.networkCaching, settings.hardwareDecoding).apply { diagName = "Vorschau"; setVolumeTo(settings.volume) }
     }
     DisposableEffect(Unit) { onDispose { ctl.release() } }
     fun openFull(item: ContentItem) {

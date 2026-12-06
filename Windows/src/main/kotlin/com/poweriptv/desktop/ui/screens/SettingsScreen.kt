@@ -21,6 +21,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -204,6 +206,9 @@ fun SettingsScreen(app: AppState) {
                         }
                         Text("Daten-Ordner: ${AppDirs.root.absolutePath}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Card("Protokoll für die Fehlersuche") {
+                        DiagLogSection()
+                    }
                     Card("Über") {
                         Text("Portiva – PowerIPTV für Windows · Version $AppVersion")
                         Text("Wiedergabe mit VLC (libVLC) · Daten bleiben auf diesem PC.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -384,6 +389,76 @@ private fun BackupSection(app: AppState) {
                 }) { Text("Wiederherstellen") }
             },
             dismissButton = { TextButton(onClick = { restoreText = null }) { Text("Abbrechen") } },
+        )
+    }
+}
+
+/**
+ * Protokoll fuer die Fehlersuche – wie in der Android-App: anzeigen, als QR-Code (mit dem Handy scannen und
+ * schicken), am PC zusaetzlich kopieren (direkt in den Chat einfuegen) oder loeschen.
+ */
+@Composable
+private fun DiagLogSection() {
+    val log = com.poweriptv.app.util.DiagLog
+    var show by remember { mutableStateOf(false) }
+    var qr by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<String?>(null) }
+    Text(
+        "Wenn etwas nicht klappt (z.B. ein Sender ruckelt oder ein Film bleibt hängen): direkt danach hier „Kopieren“ " +
+            "(und in den Chat einfügen) oder „Als QR-Code“ wählen und mit dem Handy scannen. Hier steht alles, was beim " +
+            "Abspielen passiert – auch wenn alles in Ordnung ist (die Seitenzahl ist die Menge, nicht die Zahl der Fehler). " +
+            "Benutzername und Passwort werden nie mitgeschrieben.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(onClick = { qr = true }, modifier = Modifier.handCursor()) { Text("Als QR-Code") }
+        OutlinedButton(onClick = { show = true }, modifier = Modifier.handCursor()) { Text("Anzeigen") }
+        OutlinedButton(onClick = {
+            runCatching {
+                java.awt.Toolkit.getDefaultToolkit().systemClipboard.setContents(java.awt.datatransfer.StringSelection(log.text(250)), null)
+            }.onSuccess { info = "Kopiert – jetzt z.B. im Chat mit Strg+V einfügen" }.onFailure { info = "Kopieren nicht möglich: ${it.message}" }
+        }, modifier = Modifier.handCursor()) { Text("Kopieren") }
+        TextButton(onClick = { log.clear(); info = "Protokoll gelöscht" }, modifier = Modifier.handCursor()) { Text("Löschen") }
+    }
+    info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }
+
+    if (show) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { show = false },
+        title = { Text("Protokoll für die Fehlersuche") },
+        text = {
+            androidx.compose.foundation.text.selection.SelectionContainer {
+                Text(
+                    log.text(200), fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 12.sp, lineHeight = 15.sp,
+                    modifier = Modifier.heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { show = false }, modifier = Modifier.handCursor()) { Text("Schließen") } },
+    )
+
+    if (qr) {
+        val pages = remember { log.pages() }
+        var page by remember { mutableStateOf(0) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { qr = false },
+            title = { Text("Protokoll · Seite ${page + 1}/${pages.size}") },
+            text = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.poweriptv.app.ui.components.QrImage(pages[page], Modifier.size(420.dp))
+                    Text(
+                        "Mit der Handy-Kamera scannen, Text kopieren und schicken. Seite 1 = neueste Ereignisse" +
+                            if (pages.size > 1) " – bei Bedarf auch die weiteren Seiten. Am PC geht es einfacher mit „Kopieren“." else ".",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            confirmButton = {
+                Row {
+                    if (page > 0) TextButton(onClick = { page-- }, modifier = Modifier.handCursor()) { Text("◀ Neuer") }
+                    if (page < pages.size - 1) TextButton(onClick = { page++ }, modifier = Modifier.handCursor()) { Text("Älter ▶") }
+                    TextButton(onClick = { qr = false }, modifier = Modifier.handCursor()) { Text("Schließen") }
+                }
+            },
         )
     }
 }

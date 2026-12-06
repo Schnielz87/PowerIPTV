@@ -176,9 +176,12 @@ class LibraryStore(profileId: String, private val exclude: (ContentItem) -> Bool
     fun removeHistory(item: ContentItem) {
         _history.update { list -> list.filterNot { it.item.key == item.key } }
         historyFile.write(_history.value)
+        syncMeta.touch("H|${item.key}", deleted = true) // auch auf den anderen Geraeten entfernen
     }
 
     fun clearHistory(type: ContentType? = null) {
+        val now = System.currentTimeMillis()
+        _history.value.filter { type == null || it.item.type == type }.forEach { syncMeta.touch("H|${it.item.key}", deleted = true, at = now) }
         _history.update { list -> if (type == null) emptyList() else list.filterNot { it.item.type == type } }
         historyFile.write(_history.value)
     }
@@ -269,7 +272,11 @@ class LibraryStore(profileId: String, private val exclude: (ContentItem) -> Bool
                 e.episodeId?.let { SyncEpisode(it, e.season ?: 0, e.episodeNum ?: 0, e.episodeTitle.orEmpty(), e.episodeExt) },
             )
         }
-        return SyncData(lists = SyncLists.export(local, syncMeta), resume = resume)
+        // Zuletzt gesehen (Filme, Serien, Sender) fuer die Startseite + hier entfernte Eintraege
+        val recent = _history.value.map { com.poweriptv.app.link.SyncRecent(it.item.key, it.updated, false, it.item.toSync()) } +
+            syncMeta.all().filter { (k, v) -> v < 0 && k.startsWith("H|") && _history.value.none { e -> e.item.key == k.removePrefix("H|") } }
+                .map { (k, v) -> com.poweriptv.app.link.SyncRecent(k.removePrefix("H|"), -v, true) }
+        return SyncData(lists = SyncLists.export(local, syncMeta), resume = resume, recent = recent)
     }
 
     fun applySync(merged: SyncData, before: SyncData) {
@@ -279,6 +286,22 @@ class LibraryStore(profileId: String, private val exclude: (ContentItem) -> Bool
         _lists.value = local.filter { it.id != DEFAULT_LIST_ID }.map { l -> FavoriteList(l.id, l.name, l.items.map { it.toContent() }) }
         listsFile.write(_lists.value)
         syncMeta.setAll(stamps)
+
+        // Startseite "Zuletzt gesehen": neuere Eintraege anderer Geraete aufnehmen, dort entfernte hier entfernen
+        if (merged.recent.isNotEmpty()) {
+            val byKey = _history.value.associateBy { it.item.key }.toMutableMap()
+            merged.recent.forEach { r ->
+                val cur = byKey[r.k]
+                if (r.del) {
+                    if (cur != null && r.ts > cur.updated) byKey.remove(r.k)
+                    syncMeta.touch("H|${r.k}", deleted = true, at = r.ts)
+                } else if (cur == null) {
+                    r.item?.let { byKey[r.k] = WatchEntry(it.toContent(), updated = r.ts) }
+                } else if (r.ts > cur.updated) byKey[r.k] = cur.copy(updated = r.ts)
+            }
+            _history.value = byKey.values.filterNot { exclude(it.item) }.sortedByDescending { it.updated }.take(200)
+            historyFile.write(_history.value)
+        }
 
         val localTs = before.resume.associate { it.k to it.ts }
         val incoming = merged.resume.filter { r -> r.item != null && r.ts > (localTs[r.k] ?: 0L) }

@@ -84,6 +84,13 @@ class PlayerController(
     /** Zaehlt hoch, sobald ein neues Bild vorliegt. */
     var frameCounter by mutableLongStateOf(0L); private set
 
+    /** Name im Protokoll fuer die Fehlersuche ("Player", "Vorschau" …); null = nicht protokollieren. */
+    var diagName: String? = null
+    private var startedAt = 0L
+    private var playingLogged = false
+    private var rebufLogAt = 0L
+    private fun diag(msg: String) { diagName?.let { com.poweriptv.app.util.DiagLog.log(it, msg) } }
+
     /** Wird aufgerufen, wenn ein Titel zu Ende ist (z.B. naechste Folge). */
     var onFinished: (() -> Unit)? = null
 
@@ -123,18 +130,38 @@ class PlayerController(
             p.videoSurface().set(Vlc.factory!!.videoSurfaces().newVideoSurface(formatCallback, renderCallback, true))
             p.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
                 override fun opening(mediaPlayer: MediaPlayer) = ui { buffering = true; error = null; ended = false }
-                override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) = ui { buffering = newCache < 100f }
-                override fun playing(mediaPlayer: MediaPlayer) = ui { playing = true; buffering = false; rescueAttempts = 0 }
+                override fun buffering(mediaPlayer: MediaPlayer, newCache: Float) = ui {
+                    buffering = newCache < 100f
+                    // Nachladen waehrend der Wiedergabe (Netz/Anbieter zu langsam) – hoechstens alle 10 s
+                    if (playingLogged && newCache < 100f && System.currentTimeMillis() - rebufLogAt > 10_000) {
+                        rebufLogAt = System.currentTimeMillis(); diag("Lädt nach (Puffer ${newCache.toInt()} %)")
+                    }
+                }
+                override fun playing(mediaPlayer: MediaPlayer) = ui {
+                    playing = true; buffering = false; rescueAttempts = 0
+                    if (!playingLogged) {
+                        playingLogged = true
+                        val info = runCatching {
+                            mediaPlayer.media().info().videoTracks().firstOrNull()?.let { v ->
+                                "Bild ${v.codecName()} ${v.width()}x${v.height()}" +
+                                    (if (v.frameRateBase() > 0) " %.2f fps".format(java.util.Locale.US, v.frameRate().toDouble() / v.frameRateBase()) else "")
+                            }
+                        }.getOrNull()
+                        diag("Spielt nach ${System.currentTimeMillis() - startedAt} ms" + (info?.let { " – $it" } ?: ""))
+                    }
+                }
                 override fun paused(mediaPlayer: MediaPlayer) = ui { playing = false }
                 override fun stopped(mediaPlayer: MediaPlayer) = ui { playing = false }
                 override fun finished(mediaPlayer: MediaPlayer) = ui {
                     playing = false
+                    diag(if (live) "Stream beendet (Anbieter hat die Verbindung geschlossen)" else "Titel zu Ende")
                     // Live-Stream hat aufgehoert (Server hat die Verbindung beendet) -> neu verbinden / Ausweich-Sender
                     if (live && currentUrl?.startsWith("file:") == false && onBroken?.invoke() == true) { buffering = true; return@ui }
                     ended = true; onFinished?.invoke()
                 }
                 override fun error(mediaPlayer: MediaPlayer) = ui {
                     playing = false; buffering = false
+                    diag("Fehler beim Abspielen nach ${System.currentTimeMillis() - startedAt} ms")
                     if (currentUrl?.startsWith("file:") == false && onBroken?.invoke() == true) { buffering = true; return@ui }
                     error = "Stream konnte nicht abgespielt werden"
                 }
@@ -236,6 +263,8 @@ class PlayerController(
             if (!url.startsWith("file:")) ":http-reconnect" else null,
         )
         val opts = (if (startAt > 0) base + ":start-time=${startAt / 1000.0}" else base).toTypedArray()
+        startedAt = System.currentTimeMillis(); playingLogged = false
+        diag("Start ${if (live) "Live" else "Film/Folge"}${if (startAt > 0) " ab ${startAt / 1000} s" else ""} – $url")
         p.media().play(url, *opts)
         p.audio().setVolume(volume)
         p.audio().setMute(muted)
@@ -278,8 +307,9 @@ class PlayerController(
         if (now - stallSince < (if (live) 12_000L else 10_000L)) return null
         stallSince = 0L
         if (now - lastRecoveryAt > 120_000L) recoveries = 0
-        if (++recoveries > 3) { error = "Der Stream hängt – bitte später erneut versuchen"; buffering = false; return null }
+        if (++recoveries > 3) { error = "Der Stream hängt – bitte später erneut versuchen"; buffering = false; diag("Hänger – aufgegeben nach 3 Versuchen"); return null }
         lastRecoveryAt = now
+        diag("Hänger (Zeit stand bei ${time / 1000} s) – Neuladen Nr. $recoveries")
         val target = if (live) 0L else (pendingSeek ?: time).coerceAtLeast(0L)
         play(url, target, live)
         return "Verbindung hing – wird neu geladen …"
