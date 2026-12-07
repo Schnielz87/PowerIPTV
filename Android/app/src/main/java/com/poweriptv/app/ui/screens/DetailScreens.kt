@@ -295,7 +295,9 @@ fun MovieDetailScreen(container: AppContainer, onBack: () -> Unit) {
         ageRating = container.ageRatings.resolve(false, item.name, i?.releaseDate ?: item.year?.toString(), i?.tmdbId, i?.age)
         // Deutsche Beschreibung/Genres von TMDB (viele Anbieter liefern nur den englischen Text)
         container.ageRatings.german(false, item.name, i?.releaseDate ?: item.year?.toString(), i?.tmdbId)?.let { de ->
-            info = info?.copy(plot = de.plot ?: info?.plot, genre = de.genre ?: info?.genre)
+            // Laufzeit von TMDB, wenn der Anbieter keine liefert
+            info = info?.copy(plot = de.plot ?: info?.plot, genre = de.genre ?: info?.genre,
+                duration = info?.duration ?: de.runtimeMin?.let { com.poweriptv.app.data.XtreamSource.minutesText(it) })
         }
     }
 

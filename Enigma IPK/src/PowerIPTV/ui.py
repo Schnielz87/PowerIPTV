@@ -161,6 +161,30 @@ def skin(name, info=True, config=False, layout=None):
 </screen>""" % (name, screen_bg, head(bg), body, 628 if layout == "poster" else 622, CYAN, KEYS))
 
 
+
+def runtime_text(duration, seconds, minutes):
+    """Laufzeit lesbar ("1 Std. 52 Min."): aus "duration" (HH:MM:SS), sonst Sekunden, sonst Minuten (wie die App)."""
+    d = str(duration or "").strip()
+    mins = 0
+    m = re.match(r"^(\d{1,2}):(\d{2})(?::(\d{2}))?$", d)
+    if m:
+        mins = int(m.group(1)) * 60 + int(m.group(2)) + (1 if m.group(3) and int(m.group(3)) >= 30 else 0)
+    if mins <= 0:
+        m = re.match(r"^(\d+)\s*(min|m)?\.?$", d, re.I)
+        mins = int(m.group(1)) if m else 0
+    try:
+        if mins <= 0 and seconds and float(seconds) >= 60:
+            mins = int(round(float(seconds) / 60))
+        if mins <= 0 and minutes and float(minutes) > 0:
+            mins = int(round(float(minutes)))
+    except (TypeError, ValueError):
+        pass
+    if mins > 0:
+        if mins < 60:
+            return "%d Min." % mins
+        return "%d Std." % (mins // 60) if mins % 60 == 0 else "%d Std. %d Min." % (mins // 60, mins % 60)
+    return d if re.search(r"[1-9]", d) else ""
+
 class Base(Screen):
     def __init__(self, session, name, title, info=True, config=False, layout=None):
         self.skin = skin(name, info=info, config=config, layout=layout)
@@ -1082,8 +1106,9 @@ class ItemScreen(Base):
         year = clean(i.get("year")) or clean(item.get("year"))
         if year:
             meta.append("Erscheinungsdatum: " + year[:10])
-        if clean(i.get("duration")):
-            meta.append("Laufzeit: " + clean(i.get("duration")))
+        rt = runtime_text(i.get("duration"), i.get("duration_secs"), i.get("episode_run_time") or i.get("runtime"))
+        if rt:
+            meta.append("Laufzeit: " + rt)
         rate = clean(i.get("rating")) or self.rating_text(item)
         if rate:
             meta.append("Bewertung: " + rate)

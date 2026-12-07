@@ -174,7 +174,7 @@ fun DetailScreen(app: AppState, item: ContentItem) {
                         }
                         (ageRating?.let { r -> r.fsk?.let { "FSK $it" to fskColor(it) } ?: (r.label to Color(0xFF555E70)) }
                             ?: fskOf(age)?.let { "FSK $it" to fskColor(it) })?.let { (label, color) -> Pill(label, color, Color.White) }
-                        movie?.duration?.let { Pill(it) }
+                        (movie?.duration ?: german?.runtimeMin?.let { com.poweriptv.app.data.XtreamSource.minutesText(it) })?.let { Pill(it) }
                         if (item.key in watched) WatchedBadge()
                     }
                     genre?.let { Text(it, color = BrandCyan) }

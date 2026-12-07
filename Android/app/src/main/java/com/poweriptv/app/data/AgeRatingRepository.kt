@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 data class AgeRating(val fsk: Int?, val label: String, val official: Boolean)
 
 /** Deutsche Beschreibung/Genres von TMDB (viele Anbieter liefern nur den englischen Text). */
-data class GermanText(val plot: String?, val genre: String?)
+data class GermanText(val plot: String?, val genre: String?, val runtimeMin: Int? = null)
 
 /** Folgen-Infos von TMDB: Vorschaubild (Szenenbild) und deutsche Beschreibung je Folgennummer. */
 data class TmdbEpisode(val still: String?, val name: String?, val overview: String?)
@@ -73,7 +73,8 @@ class AgeRatingRepository(
                 val plot = o.s("overview")?.trim()?.takeIf { it.isNotEmpty() }
                 val genre = (o["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.s("name") }
                     .joinToString(", ").takeIf { it.isNotEmpty() }
-                GermanText(plot, genre)
+                val runtime = if (series) null else (o["runtime"] as? JsonPrimitive)?.content?.toIntOrNull()?.takeIf { it > 0 }
+                GermanText(plot, genre, runtime)
             }.getOrNull()?.also { deCache[k] = it }
         }
 

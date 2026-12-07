@@ -60,6 +60,28 @@ private func str(_ v: Any?) -> String? {
     }
 }
 private func num(_ v: Any?) -> Double? { str(v).flatMap { Double($0) } }
+
+/** Laufzeit lesbar ("1 Std. 52 Min."): aus "duration" (HH:MM:SS), sonst Sekunden, sonst Minuten (wie Android). */
+func runtimeText(_ duration: String?, _ seconds: Double?, _ minutes: Double?) -> String? {
+    let d = (duration ?? "").trimmingCharacters(in: .whitespaces)
+    var mins = 0
+    let parts = d.split(separator: ":").map { Int($0) }
+    if parts.count >= 2, parts.allSatisfy({ $0 != nil }) {
+        let p = parts.compactMap { $0 }
+        mins = p[0] * 60 + p[1] + (p.count > 2 && p[2] >= 30 ? 1 : 0)
+    }
+    if mins <= 0 {
+        let digits = d.lowercased().replacingOccurrences(of: "min", with: "").replacingOccurrences(of: ".", with: "").trimmingCharacters(in: .whitespaces)
+        mins = Int(digits) ?? 0
+    }
+    if mins <= 0, let s = seconds, s >= 60 { mins = Int((s / 60).rounded()) }
+    if mins <= 0, let m = minutes, m > 0 { mins = Int(m.rounded()) }
+    if mins > 0 {
+        if mins < 60 { return "\(mins) Min." }
+        return mins % 60 == 0 ? "\(mins / 60) Std." : "\(mins / 60) Std. \(mins % 60) Min."
+    }
+    return d.rangeOfCharacter(from: CharacterSet(charactersIn: "123456789")) != nil ? d : nil
+}
 private func arr(_ v: Any?) -> [[String: Any]] {
     if let a = v as? [[String: Any]] { return a }
     if let a = v as? [Any] { return a.compactMap { $0 as? [String: Any] } }
@@ -182,7 +204,8 @@ final class XtreamSource: ContentSource {
         return MovieInfo(
             plot: str(info["plot"]) ?? str(info["description"]), genre: str(info["genre"]), director: str(info["director"]),
             cast: str(info["cast"]) ?? str(info["actors"]), releaseDate: str(info["releasedate"]) ?? str(info["release_date"]),
-            duration: str(info["duration"]), rating: num(info["rating"]),
+            duration: runtimeText(str(info["duration"]), num(info["duration_secs"]), num(info["episode_run_time"]) ?? num(info["runtime"])),
+            rating: num(info["rating"]),
             cover: img(info["movie_image"]) ?? img(info["cover_big"]) ?? item.logo, backdrop: img(bd),
             ext: str(movie["container_extension"]) ?? item.ext,
             age: str(info["age"]) ?? str(info["mpaa_rating"]) ?? str(info["certification"])

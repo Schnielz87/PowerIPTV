@@ -34,7 +34,7 @@ mit **eingebautem VPN**, **Offline-Downloads** und **eigenen Favoritenlisten**.
 | **Kindersicherung** | PIN, gesperrte Kategorien, automatische Sperre fuer Erwachseneninhalte, PIN-Schutz fuer Einstellungen |
 | **KI-Empfehlungen** | ChatGPT-Anbindung (*Mit ChatGPT anmelden* ueber das Abo oder OpenAI-API-Schluessel): personalisierte Vorschlaege aus Verlauf + Favoriten, nur Titel aus deinem Angebot |
 | **Fernbedienungen** | Android TV, Fire TV, Gamepads: deutlicher Fokus-Rahmen, CH+/CH-, Zifferntasten, INFO/GUIDE/MENU, Aufnahme-/Farbtasten, Medientasten |
-| **Filme** | Poster-Raster, Detailseite (Handlung, Genre, Besetzung, Bewertung), Abspielen, Download |
+| **Filme** | Poster-Raster, Detailseite (Handlung, Genre, Laufzeit, Besetzung, Bewertung), Abspielen, Download |
 | **Serien** | Staffeln & Episoden, automatische naechste Episode, Download einzelner Episoden |
 | **Favoriten & Listen** | Herz-Favoriten + beliebig viele eigene Listen (anlegen, umbenennen, loeschen) – am TV-Stick mit Knoepfen direkt auf der Seite |
 | **Fehlerprotokoll** | Android/TV: Einstellungen → Fehlerprotokoll – Player-/VLC-Ereignisse, Ladezeiten, Formate, Fehler und Abstuerze; als QR-Code ans Handy (Text an den Support) oder zum Abfotografieren. Ohne Zugangsdaten |

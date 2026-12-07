@@ -30,6 +30,24 @@ function img(v) {
   return null;
 }
 
+/** Laufzeit lesbar ("1 Std. 52 Min."): aus "duration" (HH:MM:SS), sonst Sekunden, sonst Minuten (wie Android). */
+export function runtimeText(duration, seconds, minutes) {
+  const d = String(duration || '').trim();
+  let mins = null;
+  const clock = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(d);
+  if (clock) mins = (+clock[1]) * 60 + (+clock[2]) + (clock[3] && +clock[3] >= 30 ? 1 : 0);
+  if (!(mins > 0)) { const m = /^(\d+)\s*(min|m)?\.?$/i.exec(d); mins = m ? +m[1] : null; }
+  if (!(mins > 0) && +seconds >= 60) mins = Math.round(+seconds / 60);
+  if (!(mins > 0) && +minutes > 0) mins = Math.round(+minutes);
+  if (mins > 0) return minutesText(mins);
+  return /[1-9]/.test(d) ? d : null;
+}
+
+export function minutesText(mins) {
+  if (mins < 60) return `${mins} Min.`;
+  return mins % 60 === 0 ? `${mins / 60} Std.` : `${Math.floor(mins / 60)} Std. ${mins % 60} Min.`;
+}
+
 export function normalizeServer(url) {
   let u = (url || '').trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
@@ -131,7 +149,7 @@ export class XtreamSource {
     return {
       plot: str(info.plot) || str(info.description), genre: str(info.genre), director: str(info.director),
       cast: str(info.cast) || str(info.actors), releaseDate: str(info.releasedate) || str(info.release_date),
-      duration: str(info.duration), rating: num(info.rating), cover: img(info.movie_image) || img(info.cover_big) || item.logo,
+      duration: runtimeText(str(info.duration), str(info.duration_secs), str(info.episode_run_time) || str(info.runtime)), rating: num(info.rating), cover: img(info.movie_image) || img(info.cover_big) || item.logo,
       backdrop: img(bd), ext: str(movie.container_extension) || item.ext,
       age: str(info.age) || str(info.mpaa_rating) || str(info.certification),
       tmdb: str(info.tmdb_id) || str(info.tmdb),

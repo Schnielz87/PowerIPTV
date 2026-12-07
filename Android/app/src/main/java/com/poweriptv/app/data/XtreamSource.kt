@@ -211,7 +211,7 @@ class XtreamSource(
             director = info.str("director"),
             cast = info.str("cast") ?: info.str("actors"),
             releaseDate = info.str("releasedate") ?: info.str("release_date"),
-            duration = info.str("duration"),
+            duration = runtimeText(info.str("duration"), info.str("duration_secs"), info.str("episode_run_time") ?: info.str("runtime")),
             rating = info.str("rating"),
             cover = info.str("movie_image") ?: info.str("cover_big") ?: item.logo,
             backdrop = (info["backdrop_path"] as? JsonArray)?.firstOrNull()?.let { (it as? kotlinx.serialization.json.JsonPrimitive)?.content }
@@ -344,6 +344,31 @@ class XtreamSource(
     } ?: 0L
 
     companion object {
+        /**
+         * Laufzeit lesbar ("1 Std. 52 Min."): aus "duration" (HH:MM:SS), sonst "duration_secs", sonst Minuten
+         * ("episode_run_time"/"runtime"). Viele Anbieter fuellen nur eines davon; 0 bzw. leer = unbekannt.
+         */
+        fun runtimeText(duration: String?, seconds: String?, minutes: String?): String? {
+            val d = duration?.trim().orEmpty()
+            val fromClock = Regex("""^(\d{1,2}):(\d{2})(?::(\d{2}))?$""").find(d)?.let { m ->
+                val (a, b, c) = m.destructured
+                if (c.isEmpty()) a.toInt() * 60 + b.toInt() else a.toInt() * 60 + b.toInt() + (if (c.toInt() >= 30) 1 else 0)
+            }
+            val mins = fromClock?.takeIf { it > 0 }
+                ?: Regex("""^(\d+)\s*(min|m)?\.?$""", RegexOption.IGNORE_CASE).find(d)?.groupValues?.get(1)?.toIntOrNull()?.takeIf { it > 0 }
+                ?: seconds?.trim()?.toDoubleOrNull()?.takeIf { it >= 60 }?.let { ((it + 30) / 60).toInt() }
+                ?: minutes?.trim()?.toDoubleOrNull()?.takeIf { it > 0 }?.toInt()
+            if (mins != null) return minutesText(mins)
+            // Unbekanntes Format, aber nicht leer/null-artig -> so anzeigen wie geliefert
+            return d.takeIf { it.isNotEmpty() && it.any { ch -> ch in '1'..'9' } }
+        }
+
+        fun minutesText(mins: Int): String = when {
+            mins < 60 -> "$mins Min."
+            mins % 60 == 0 -> "${mins / 60} Std."
+            else -> "${mins / 60} Std. ${mins % 60} Min."
+        }
+
         fun normalizeServer(url: String): String {
             var u = url.trim().trimEnd('/')
             if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://$u"

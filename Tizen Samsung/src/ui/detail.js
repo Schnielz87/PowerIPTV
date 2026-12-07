@@ -4,11 +4,11 @@ import { focusable, setFocus, getFocus } from '../focus';
 import { KEY } from '../keys';
 import { app, go, choose } from '../app';
 import { Library } from '../store';
-import { T } from '../sources';
+import { T, minutesText } from '../sources';
 import { fskOf } from '../rules';
 import { topbar, button, loading, empty, imgDiv } from './common';
 import { listPicker } from './lists';
-import { tmdbSeason } from '../tmdb';
+import { tmdbSeason, tmdbMovieRuntime } from '../tmdb';
 
 export default function detail({ item }) {
   const lib = app.library;
@@ -193,6 +193,13 @@ export default function detail({ item }) {
       toast('Details konnten nicht geladen werden');
     }
     renderMeta(data);
+    // Laufzeit von TMDB, wenn der Anbieter keine liefert (nur mit TMDB-Schluessel)
+    if (!isSeries && data && !data.duration) {
+      const year = item.year || (data.releaseDate && data.releaseDate.slice(0, 4));
+      tmdbMovieRuntime(item.name, data.tmdb, year).then((min) => {
+        if (min && data && !data.duration) { data.duration = minutesText(min); renderMeta(data); }
+      }).catch(() => {});
+    }
     if (isSeries) {
       if (!data || !data.seasons || !data.seasons.length) {
         clear(buttons);

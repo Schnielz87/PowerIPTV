@@ -53,3 +53,28 @@ export async function tmdbSeason(name, tmdbId, season) {
   cache[ck] = out;
   return out;
 }
+
+/** Laufzeit eines Films in Minuten von TMDB (nur mit Schluessel), sonst null. */
+export async function tmdbMovieRuntime(name, tmdbId, year) {
+  const key = tmdbKey.get();
+  if (!key) return null;
+  let id = tmdbId && /^\d+$/.test(tmdbId) ? tmdbId : null;
+  if (!id) {
+    const q = cleanName(name);
+    if (!q) return null;
+    const ck = `mid|${q}|${year || ''}`;
+    if (cache[ck] === undefined) {
+      const r = await getJson(`https://api.themoviedb.org/3/search/movie?api_key=${encodeURIComponent(key)}&language=de-DE&query=${encodeURIComponent(q)}${year ? '&year=' + year : ''}`, 15000);
+      const hit = r && r.results && r.results[0];
+      cache[ck] = hit ? String(hit.id) : null;
+    }
+    id = cache[ck];
+  }
+  if (!id) return null;
+  const ck = `rt|${id}`;
+  if (cache[ck] === undefined) {
+    const r = await getJson(`https://api.themoviedb.org/3/movie/${id}?api_key=${encodeURIComponent(key)}&language=de-DE`, 15000);
+    cache[ck] = r && +r.runtime > 0 ? +r.runtime : null;
+  }
+  return cache[ck];
+}
