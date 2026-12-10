@@ -35,7 +35,7 @@ mit **eingebautem VPN**, **Offline-Downloads** und **eigenen Favoritenlisten**.
 | **KI-Empfehlungen** | ChatGPT-Anbindung (*Mit ChatGPT anmelden* ueber das Abo oder OpenAI-API-Schluessel): personalisierte Vorschlaege aus Verlauf + Favoriten, nur Titel aus deinem Angebot |
 | **Fernbedienungen** | Android TV, Fire TV, Gamepads: deutlicher Fokus-Rahmen, CH+/CH-, Zifferntasten, INFO/GUIDE/MENU, Aufnahme-/Farbtasten, Medientasten |
 | **Filme** | Poster-Raster, Detailseite (Handlung, Genre, Laufzeit, Besetzung, Bewertung), Abspielen, Download |
-| **Serien** | Staffeln & Episoden, automatische naechste Episode, Download einzelner Episoden |
+| **Serien** | Staffeln & Episoden, automatische naechste Episode, Intro/Abspann wird gelernt und gilt nach Serienname fuer alle Zugaenge, Download einzelner Episoden |
 | **Favoriten & Listen** | Herz-Favoriten + beliebig viele eigene Listen (anlegen, umbenennen, loeschen) – am TV-Stick mit Knoepfen direkt auf der Seite |
 | **Fehlerprotokoll** | Android/TV: Einstellungen → Fehlerprotokoll – Player-/VLC-Ereignisse, Ladezeiten, Formate, Fehler und Abstuerze; als QR-Code ans Handy (Text an den Support) oder zum Abfotografieren. Ohne Zugangsdaten |
 | **Selbst-Update am Fernseher** | Samsung-TV und Fire TV Vega laden neue Versionen der Oberflaeche selbst von GitHub (digital signiert, Ed25519) und starten sie beim naechsten Oeffnen – ohne PC. Einmalig 1.1.167 vom PC aufspielen; zurueck zur installierten Version, falls eine neue zweimal nicht startet |

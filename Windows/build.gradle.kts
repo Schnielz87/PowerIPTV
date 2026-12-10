@@ -51,6 +51,7 @@ sourceSets {
                 "com/poweriptv/app/ui/components/QrCode.kt",
                 "com/poweriptv/app/ui/components/PortivaLinkIcon.kt",
                 "com/poweriptv/app/ui/components/WarpIntro.kt",
+                "com/poweriptv/app/intro/SeriesIdentity.kt",
                 "com/poweriptv/app/link/PortivaLink.kt",
                 "com/poweriptv/app/link/SyncCore.kt",
                 "com/poweriptv/app/player/StreamRules.kt",

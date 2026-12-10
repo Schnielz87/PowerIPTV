@@ -216,7 +216,7 @@ fun PlayerScreen(app: AppState, req: PlayRequest) {
     fun learnOutro(countdownShown: Boolean) {
         if (countdownShown || current.episode == null) return
         val rem = ctl.length - ctl.time
-        if (ctl.length > 600_000 && rem in 15_000..360_000) app.library?.setOutro(current.item.key, rem)
+        if (ctl.length > 600_000 && rem in 15_000..360_000) app.library?.setOutro(current.item, rem)
     }
 
     fun playNext() {
@@ -252,14 +252,14 @@ fun PlayerScreen(app: AppState, req: PlayRequest) {
         }
         if (streakStart >= 0 && t - lastJumpAt >= 4_000L) {
             val len = streakEnd - streakStart
-            if (isEpisode && streakStart < 600_000L && len in 20_000L..300_000L) app.library?.setIntro(current.item.key, streakStart, streakEnd)
+            if (isEpisode && streakStart < 600_000L && len in 20_000L..300_000L) app.library?.setIntro(current.item, streakStart, streakEnd)
             streakStart = -1L
         }
         lastFlowPos = pos
     }
     fun skipIntro() {
         introSkipped = true
-        val learned = app.library?.intro(current.item.key)
+        val learned = app.library?.intro(current.item)
         if (learned != null) ctl.seekTo(learned.second) else ctl.seekBy(85_000L)
     }
 
@@ -369,7 +369,7 @@ fun PlayerScreen(app: AppState, req: PlayRequest) {
     val overlayVisible = menuOpen || showChannels || !ctl.playing || ctl.error != null || now - lastMove < HIDE_AFTER
     val next = nextEpisode()
     val remaining = ctl.length - ctl.time
-    val outro = current.episode?.let { app.library?.outro(current.item.key) }?.takeIf { it > NEXT_COUNTDOWN }
+    val outro = current.episode?.let { app.library?.outro(current.item) }?.takeIf { it > NEXT_COUNTDOWN }
     // Karte ab dem gelernten Abspann (sonst die letzten 30 s); gewechselt wird erst am echten Ende –
     // der gelernte Wert ist je Folge verschieden und hat sonst manchmal zu frueh umgeschaltet
     val untilSwitch = remaining
@@ -990,7 +990,7 @@ private fun CenterMessage(text: String, onRetry: (() -> Unit)? = null, onClose: 
 private fun showSkipIntroNow(app: AppState, req: PlayRequest, ctl: PlayerController, skipped: Boolean): Boolean {
     if (req.episode == null || skipped || !ctl.playing) return false
     // Nur bei bekanntem Intro (sonst wuerde bei Serien mit Anfangsszene Handlung uebersprungen)
-    val from = app.library?.intro(req.item.key)?.first ?: return false
+    val from = app.library?.intro(req.item)?.first ?: return false
     return ctl.time in from..(from + 7_000L)
 }
 

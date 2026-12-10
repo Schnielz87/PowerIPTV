@@ -128,6 +128,19 @@ class AppContainer(val app: Application) {
     val categoryPrefs = com.poweriptv.app.data.CategoryPrefs(app)
     val backup by lazy { com.poweriptv.app.data.BackupManager(app, secure, json) }
     val resume = com.poweriptv.app.data.ResumeRepository(app)
+    init {
+        // Gelerntes Intro/Abspann gilt fuer die ganze App (nach Serienname): Bisheriges aus dem Verlauf aller Zugaenge uebernehmen
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            runCatching {
+                val intro = com.poweriptv.app.intro.IntroDetector(java.io.File(app.filesDir, "intro"))
+                val credits = com.poweriptv.app.intro.IntroDetector(java.io.File(app.filesDir, "credits"), com.poweriptv.app.intro.IntroDetector.CREDITS_WINDOW_MS, "credits.tpl")
+                history.allItems().filter { it.type == com.poweriptv.app.data.ContentType.SERIES }.distinctBy { it.key }.forEach { item ->
+                    resume.backfillByName(item)
+                    runCatching { intro.adoptTemplate(item); credits.adoptTemplate(item) }
+                }
+            }
+        }
+    }
     val cast = CastManager(app)
     /** "Mit ChatGPT anmelden" (Abo statt API-Schluessel) – Anmeldung im Browser, Rueckkehr ueber portiva://auth-done. */
     val chatGpt = com.poweriptv.app.ai.ChatGptAuth(

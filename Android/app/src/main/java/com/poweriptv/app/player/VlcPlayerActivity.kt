@@ -1081,7 +1081,7 @@ class VlcPlayerActivity : ComponentActivity() {
         val rem = dur - pos
         if (nextCountdown != null && rem <= EpisodeFlow.NEXT_BEFORE_END) return
         if (dur > 600_000 && rem in EpisodeFlow.OUTRO_MIN..EpisodeFlow.OUTRO_MAX) {
-            e.item?.key?.let { container.resume.setOutro(it, rem) }
+            e.item?.let { container.resume.setOutro(it, rem) }
             com.poweriptv.app.util.DiagLog.log("Player", "Abspann gelernt: beginnt ${rem / 1000} s vor Schluss")
         }
     }
@@ -1196,7 +1196,7 @@ class VlcPlayerActivity : ComponentActivity() {
         introSkipped = true
         showSkipIntro = false
         // Gelerntes Intro-Ende anspringen, sonst Standardsprung
-        val learned = current()?.item?.key?.let { container.resume.intro(it) }
+        val learned = current()?.item?.let { container.resume.intro(it) }
         if (learned != null) seekBy(learned.second - lastFlowPos) else seekBy(EpisodeFlow.INTRO_SKIP)
     }
 
@@ -1221,7 +1221,7 @@ class VlcPlayerActivity : ComponentActivity() {
         if (streakStart >= 0 && now - lastJumpAt >= 4_000L) {
             val len = streakEnd - streakStart
             if (EpisodeFlow.isEpisode(e) && streakStart < EpisodeFlow.LEARN_WITHIN && len in EpisodeFlow.LEARN_MIN..EpisodeFlow.LEARN_MAX) {
-                container.resume.setIntro(e!!.item!!.key, streakStart, streakEnd)
+                container.resume.setIntro(e!!.item!!, streakStart, streakEnd)
             }
             streakStart = -1L
         }
@@ -1247,7 +1247,7 @@ class VlcPlayerActivity : ComponentActivity() {
     private fun updateEpisodeFlow(pos: Long, dur: Long, isPlaying: Boolean) {
         val e = current()
         val (countdown, switchNow) = if (e != null && !e.live && hasNext() && dur > 0 && !nextCancelled) {
-            EpisodeFlow.countdown(pos, dur, if (EpisodeFlow.isEpisode(e)) e.item?.key?.let { container.resume.outro(it) } else null)
+            EpisodeFlow.countdown(pos, dur, if (EpisodeFlow.isEpisode(e)) e.item?.let { container.resume.outro(it) } else null)
         } else null to false
         nextCountdown = countdown
         // Gelernter Abspann: nach dem Countdown gleich die naechste Folge (Rest vom Abspann ueberspringen)
@@ -1263,7 +1263,7 @@ class VlcPlayerActivity : ComponentActivity() {
         // Gelerntes Intro: Knopf genau zum Intro-Beginn, 7 s sichtbar. Ist das Intro noch nicht bekannt, KEIN Knopf
         // (wie Netflix) – der fruehere Standardsprung (85 s ab Start) uebersprang bei Serien mit Anfangsszene
         // (z.B. Breaking Bad) die Handlung statt des Intros.
-        val showFrom = e?.item?.key?.let { container.resume.intro(it)?.first }
+        val showFrom = e?.item?.let { container.resume.intro(it)?.first }
         showSkipIntro = showFrom != null && EpisodeFlow.isEpisode(e) && !introSkipped && isPlaying &&
             pos in showFrom..(showFrom + EpisodeFlow.INTRO_SHOW_MS)
     }

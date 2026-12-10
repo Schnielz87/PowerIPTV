@@ -85,6 +85,51 @@ class ResumeRepository(context: Context) {
         return a to b
     }
 
+    // --- Gelerntes je Serie fuer die ganze App: nach Nummer (wie bisher) UND nach Serienname (+ Jahr) ---
+    // So gilt ein auf Zugang 1 gelerntes Intro sofort auch auf Zugang 2, wo der Anbieter der Serie eine andere Nummer gibt.
+
+    fun intro(item: ContentItem): Pair<Long, Long>? {
+        intro(item.key)?.let { return it }
+        val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: return null
+        val v = prefs.getString("introN|$nk", null)?.split(":") ?: return null
+        val (a, b) = v.take(2).mapNotNull { it.toLongOrNull() }.takeIf { it.size == 2 } ?: return null
+        val y = v.getOrNull(2)?.toIntOrNull()
+        return if (com.poweriptv.app.intro.SeriesIdentity.sameYear(y, yearOf(item))) a to b else null
+    }
+
+    fun setIntro(item: ContentItem, start: Long, end: Long) {
+        setIntro(item.key, start, end)
+        val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: return
+        prefs.edit().putString("introN|$nk", "$start:$end:${yearOf(item) ?: ""}").apply()
+    }
+
+    fun outro(item: ContentItem): Long? {
+        outro(item.key)?.let { return it }
+        val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: return null
+        val v = prefs.getString("outroN|$nk", null)?.split(":") ?: return null
+        val ms = v.firstOrNull()?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        return if (com.poweriptv.app.intro.SeriesIdentity.sameYear(v.getOrNull(1)?.toIntOrNull(), yearOf(item))) ms else null
+    }
+
+    fun setOutro(item: ContentItem, msBeforeEnd: Long) {
+        setOutro(item.key, msBeforeEnd)
+        val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: return
+        prefs.edit().putString("outroN|$nk", "$msBeforeEnd:${yearOf(item) ?: ""}").apply()
+    }
+
+    /** Bisher nur nach Nummer Gelerntes zusaetzlich nach Serienname ablegen (einmalig beim Start, ueberschreibt nichts). */
+    fun backfillByName(item: ContentItem) {
+        val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: return
+        val y = yearOf(item) ?: ""
+        val e = prefs.edit()
+        var changed = false
+        if (!prefs.contains("introN|$nk")) intro(item.key)?.let { (a, b) -> e.putString("introN|$nk", "$a:$b:$y"); changed = true }
+        if (!prefs.contains("outroN|$nk")) outro(item.key)?.let { e.putString("outroN|$nk", "$it:$y"); changed = true }
+        if (changed) e.apply()
+    }
+
+    private fun yearOf(item: ContentItem) = com.poweriptv.app.intro.SeriesIdentity.year(item.name, item.year)
+
     /** Gelernter Abspann einer Serie: so viele ms vor Folgen-Ende beginnt er (aus "Naechste Folge" waehrend des Abspanns). */
     fun setOutro(seriesKey: String, msBeforeEnd: Long) {
         prefs.edit().putLong("outro|$seriesKey", msBeforeEnd).apply()

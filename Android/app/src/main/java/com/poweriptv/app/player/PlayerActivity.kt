@@ -1129,7 +1129,7 @@ class PlayerActivity : ComponentActivity() {
         creditsStarted = true
         val e = current() ?: return
         if (!EpisodeFlow.isEpisode(e) || dur < 10 * 60_000L) return
-        creditsDetector.startEpisode(e.item!!.key, e.url)
+        creditsDetector.startEpisode(e.item!!, e.url)
         creditsDetector.baseMs = (dur - com.poweriptv.app.intro.IntroDetector.CREDITS_WINDOW_MS).coerceAtLeast(0)
     }
 
@@ -1148,7 +1148,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun startIntroLearning(entry: PlayEntry) {
         autoShowFrom = -1L
-        if (EpisodeFlow.isEpisode(entry)) introDetector.startEpisode(entry.item!!.key, entry.url) else introDetector.stop()
+        if (EpisodeFlow.isEpisode(entry)) introDetector.startEpisode(entry.item!!, entry.url) else introDetector.stop()
         introFp.enabled = introDetector.active
     }
 
@@ -1157,7 +1157,7 @@ class PlayerActivity : ComponentActivity() {
         showSkipIntro = false
         autoIntro()?.let { seekBy(it.endMs - player.currentPosition); return }
         // Gelerntes Intro-Ende anspringen, sonst Standardsprung
-        val learned = current()?.item?.key?.let { container.resume.intro(it) }
+        val learned = current()?.item?.let { container.resume.intro(it) }
         if (learned != null) seekBy(learned.second - lastFlowPos) else seekBy(EpisodeFlow.INTRO_SKIP)
     }
 
@@ -1182,7 +1182,7 @@ class PlayerActivity : ComponentActivity() {
         if (streakStart >= 0 && now - lastJumpAt >= 4_000L) {
             val len = streakEnd - streakStart
             if (EpisodeFlow.isEpisode(e) && streakStart < EpisodeFlow.LEARN_WITHIN && len in EpisodeFlow.LEARN_MIN..EpisodeFlow.LEARN_MAX) {
-                container.resume.setIntro(e!!.item!!.key, streakStart, streakEnd)
+                container.resume.setIntro(e!!.item!!, streakStart, streakEnd)
             }
             streakStart = -1L
         }
@@ -1213,7 +1213,7 @@ class PlayerActivity : ComponentActivity() {
                 creditsLogged = true
                 com.poweriptv.app.util.DiagLog.log("Player", "Abspann per Ton erkannt bei ${credits / 1000} s (${(dur - credits) / 1000} s vor Schluss)")
             }
-            EpisodeFlow.countdown(pos, dur, if (EpisodeFlow.isEpisode(e)) e.item?.key?.let { container.resume.outro(it) } else null, credits)
+            EpisodeFlow.countdown(pos, dur, if (EpisodeFlow.isEpisode(e)) e.item?.let { container.resume.outro(it) } else null, credits)
         } else null to false
         nextCountdown = countdown
         // Gelernter Abspann: nach dem Countdown gleich die naechste Folge (Rest vom Abspann ueberspringen)
@@ -1224,7 +1224,7 @@ class PlayerActivity : ComponentActivity() {
             if (autoShowFrom < 0) {
                 autoShowFrom = maxOf(auto.startMs, pos)
                 // Per Ton erkanntes Intro auch als Position merken -> nutzt der VLC-Player bei dieser Serie
-                e?.item?.key?.let { container.resume.setIntro(it, auto.startMs, auto.endMs) }
+                e?.item?.let { container.resume.setIntro(it, auto.startMs, auto.endMs) }
             }
             showSkipIntro = EpisodeFlow.isEpisode(e) && !introSkipped && isPlaying &&
                 pos in autoShowFrom..minOf(autoShowFrom + EpisodeFlow.INTRO_SHOW_MS, auto.endMs - 1_500)
@@ -1233,7 +1233,7 @@ class PlayerActivity : ComponentActivity() {
         // Gelerntes Intro: Knopf genau zum Intro-Beginn, 7 s sichtbar. Ist das Intro noch nicht bekannt, KEIN Knopf
         // (wie Netflix) – der fruehere Standardsprung (85 s ab Start) uebersprang bei Serien mit Anfangsszene
         // (z.B. Breaking Bad) die Handlung statt des Intros.
-        val showFrom = e?.item?.key?.let { container.resume.intro(it)?.first }
+        val showFrom = e?.item?.let { container.resume.intro(it)?.first }
         showSkipIntro = showFrom != null && EpisodeFlow.isEpisode(e) && !introSkipped && isPlaying &&
             pos in showFrom..(showFrom + EpisodeFlow.INTRO_SHOW_MS)
     }
@@ -1521,7 +1521,7 @@ class PlayerActivity : ComponentActivity() {
         val rem = dur - pos
         if (nextCountdown != null && rem <= EpisodeFlow.NEXT_BEFORE_END) return
         if (dur > 600_000 && rem in EpisodeFlow.OUTRO_MIN..EpisodeFlow.OUTRO_MAX) {
-            e.item?.key?.let { container.resume.setOutro(it, rem) }
+            e.item?.let { container.resume.setOutro(it, rem) }
             com.poweriptv.app.util.DiagLog.log("Player", "Abspann gelernt: beginnt ${rem / 1000} s vor Schluss")
         }
     }

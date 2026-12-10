@@ -74,6 +74,11 @@ class HistoryRepository(context: Context, private val json: Json) {
     }
 
     /** Verlauf eines (auch nicht aktiven) Profils. */
+    /** Verlauf aller Zugaenge (fuer die Uebernahme von Gelerntem nach Serienname). */
+    fun allItems(): List<ContentItem> = prefs.all.values.flatMap { v ->
+        (v as? String)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()
+    }
+
     fun itemsFor(profileId: String): List<ContentItem> =
         if (profileId == this.profileId) _items.value
         else prefs.getString(profileId, null)?.let { runCatching { json.decodeFromString(serializer, it) }.getOrNull() }.orEmpty()

@@ -65,6 +65,7 @@ val AppVersion: String = System.getProperty("jpackage.app-version") ?: "dev"
 fun main() {
     // Protokoll fuer die Fehlersuche (wie Android) – auch ein Absturz beim Start landet darin
     runCatching { com.poweriptv.app.util.DiagLog.init(com.poweriptv.desktop.data.AppDirs.root, AppVersion) }
+    Thread { com.poweriptv.desktop.data.LearnedByName.backfill() }.apply { isDaemon = true }.start()
     try {
         portivaApp()
     } catch (e: Throwable) {

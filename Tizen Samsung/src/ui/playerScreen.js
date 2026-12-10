@@ -283,7 +283,7 @@ export default function playerScreen(params) {
     if (!isEpisode() || from == null) return;
     const jump = to - from;
     if (from < EPISODE.LEARN_WITHIN && jump >= EPISODE.LEARN_MIN && jump <= EPISODE.LEARN_MAX) {
-      lib.setIntro(lib.key(cur.item), from, to);
+      lib.setIntro(lib.key(cur.item), from, to, cur.item);
       introDone = true;
       clear(corner);
     }
@@ -295,7 +295,7 @@ export default function playerScreen(params) {
     const s = p.state;
     const t = s.time, dur = s.duration;
     // Intro ueberspringen
-    const intro = lib.intro(lib.key(cur.item));
+    const intro = lib.intro(lib.key(cur.item), cur.item);
     const iStart = intro ? intro[0] : EPISODE.INTRO_WINDOW_START;
     const iEnd = intro ? intro[1] : EPISODE.INTRO_WINDOW_START + EPISODE.INTRO_SHOW_MS;
     // Nur bei bekanntem Intro (sonst wuerde bei Serien mit Anfangsszene Handlung uebersprungen)
@@ -316,7 +316,7 @@ export default function playerScreen(params) {
     }
     // Naechste Folge: mit gelerntem Abspann ab Abspann-Beginn 30 s Countdown, dann gleich weiter (Rest vom Abspann
     // ueberspringen); sonst Countdown in den letzten 30 s
-    const outro = lib.outro(lib.key(cur.item));
+    const outro = lib.outro(lib.key(cur.item), cur.item);
     const learned = outro && outro > EPISODE.NEXT_COUNTDOWN;
     const rem = dur - t;
     // Gewechselt wird erst am echten Ende (der gelernte Abspann ist je Folge verschieden -> sonst manchmal zu frueh)
@@ -362,7 +362,7 @@ export default function playerScreen(params) {
     if (!isEpisode() || nextShownFor === cur.episode.id) return;
     const dur = p.state.duration;
     const rem = dur - p.state.time;
-    if (dur > 600000 && rem >= EPISODE.OUTRO_MIN && rem <= EPISODE.OUTRO_MAX) lib.setOutro(lib.key(cur.item), rem);
+    if (dur > 600000 && rem >= EPISODE.OUTRO_MIN && rem <= EPISODE.OUTRO_MAX) lib.setOutro(lib.key(cur.item), rem, cur.item);
   }
 
   function playNextEpisode(manual) {

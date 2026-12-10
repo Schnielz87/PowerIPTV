@@ -41,7 +41,7 @@ const c = [];
 c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Portiva – PowerIPTV', bold: true, size: 64, color: '1E3A5F' })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 }, children: [new TextRun({ text: 'Bedienungsanleitung', size: 40, color: CYAN })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [t('Für Handy, Tablet, Fire TV und Android TV')] }));
-c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.244 · Dezember 2026', color: '666666' })] }));
+c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.245 · Dezember 2026', color: '666666' })] }));
 c.push(new Paragraph({ children: [new PageBreak()] }));
 c.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [t('Inhalt')] }));
 c.push(new TableOfContents('Inhalt', { hyperlink: true, headingStyleRange: '1-2' }));
@@ -173,6 +173,7 @@ c.push(p('Es gibt zwei Verfahren, die sich ergänzen:'));
 c.push(bullet([b('Ton-Erkennung (automatisch, Standard-Player): '), t('Die App hört in den ersten 10 Minuten jeder Folge mit und bildet einen Ton-Fingerabdruck. Nach zwei Folgen kennt sie die Vorspann-Musik. Ab der dritten Folge erkennt sie den Vorspann live, egal wo er beginnt, und springt genau an sein Ende. Erkennt sie ihn einmal nicht, lernt sie neu (z.B. neue Staffel).')]));
 c.push(bullet([b('Lernen durch Vorspulen (beide Player): '), t('Spulst du in den ersten 10 Minuten über den Vorspann (20 s bis 5 Min.), merkt sich die App Beginn und Ende. In den nächsten Folgen erscheint der Knopf genau dort.')]));
 c.push(bullet([b('Zusammenspiel: '), t('Per Ton erkannte Vorspann-Zeiten werden zusätzlich gespeichert – so profitiert auch der VLC-Player davon.')]));
+c.push(bullet([b('Gilt für alle Zugänge (ab 1.1.245): '), t('Gelerntes Intro und Abspann merkt sich die App nach dem Seriennamen (ohne „DE:“, „# DE“, „HD“ usw.) – nicht nur nach der Nummer, die der Anbieter der Serie gibt. Was sie auf Zugang 1 über „Dexter“ gelernt hat, gilt damit sofort auch auf Zugang 2, selbst wenn dieser über einen anderen Server des Anbieters läuft. Gleichnamige verschiedene Serien trennt die App über das Jahr. Bisher Gelerntes übernimmt sie beim ersten Start automatisch. Das Wissen bleibt auf dem jeweiligen Gerät (Handy, Stick, PC, Samsung lernen jeweils selbst).')]));
 c.push(p('Grenzen: Serien ohne wiederkehrende Vorspann-Musik werden nicht automatisch erkannt. Bei Dolby-Durchleitung an einen AV-Receiver hört die App den Ton nicht mit – dann gilt das Lernen durch Vorspulen.'));
 
 // 8

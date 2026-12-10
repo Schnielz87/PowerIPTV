@@ -258,6 +258,12 @@ class LibraryStore(profileId: String, private val exclude: (ContentItem) -> Bool
         return a to b
     }
 
+    // --- Gelerntes fuer die ganze App (alle Zugaenge): nach Serienname + Jahr, wie Android ---
+    fun intro(item: ContentItem): Pair<Long, Long>? = intro(item.key) ?: LearnedByName.intro(item)
+    fun setIntro(item: ContentItem, start: Long, end: Long) { setIntro(item.key, start, end); LearnedByName.setIntro(item, start, end) }
+    fun outro(item: ContentItem): Long? = outro(item.key) ?: LearnedByName.outro(item)
+    fun setOutro(item: ContentItem, msBeforeEnd: Long) { setOutro(item.key, msBeforeEnd); LearnedByName.setOutro(item, msBeforeEnd) }
+
     // --- Synchronisieren (Favoriten, Listen, Weiterschauen) mit anderen Geraeten – Format wie Android ---
     private val syncFile = JsonFile(AppDirs.file("syncmeta_$profileId.json"), MapSerializer(String.serializer(), Long.serializer())) { emptyMap() }
     private val syncMeta = SyncMeta(load = { syncFile.read() }, store = { syncFile.write(it) })
@@ -400,5 +406,62 @@ class CategoryPrefsStore {
         }
         data = d
         save()
+    }
+}
+
+
+/**
+ * Gelerntes Intro/Abspann je Serie fuer ALLE Zugaenge: Schluessel ist der Serienname (ohne Sprachkennung/Jahr), das
+ * Jahr wird mit abgelegt und verglichen. So gilt ein auf Zugang 1 gelerntes Intro auch auf Zugang 2, wo der Anbieter
+ * der Serie eine andere Nummer gibt.
+ */
+object LearnedByName {
+    private val SI = com.poweriptv.app.intro.SeriesIdentity
+    private val introFile = JsonFile(AppDirs.file("intros_byname.json"), MapSerializer(String.serializer(), String.serializer())) { emptyMap() }
+    private val outroFile = JsonFile(AppDirs.file("outros_byname.json"), MapSerializer(String.serializer(), String.serializer())) { emptyMap() }
+    private val intros by lazy { introFile.read().toMutableMap() }
+    private val outros by lazy { outroFile.read().toMutableMap() }
+
+    private fun year(item: ContentItem) = SI.year(item.name, item.year)
+
+    @Synchronized fun intro(item: ContentItem): Pair<Long, Long>? {
+        val v = SI.key(item.name)?.let { intros[it] }?.split(":") ?: return null
+        val (a, b) = v.take(2).mapNotNull { it.toLongOrNull() }.takeIf { it.size == 2 } ?: return null
+        return if (SI.sameYear(v.getOrNull(2)?.toIntOrNull(), year(item))) a to b else null
+    }
+
+    @Synchronized fun setIntro(item: ContentItem, start: Long, end: Long, onlyIfMissing: Boolean = false) {
+        val k = SI.key(item.name) ?: return
+        if (onlyIfMissing && k in intros) return
+        intros[k] = "$start:$end:${year(item) ?: ""}"; introFile.write(intros)
+    }
+
+    @Synchronized fun outro(item: ContentItem): Long? {
+        val v = SI.key(item.name)?.let { outros[it] }?.split(":") ?: return null
+        val ms = v.firstOrNull()?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+        return if (SI.sameYear(v.getOrNull(1)?.toIntOrNull(), year(item))) ms else null
+    }
+
+    @Synchronized fun setOutro(item: ContentItem, msBeforeEnd: Long, onlyIfMissing: Boolean = false) {
+        val k = SI.key(item.name) ?: return
+        if (onlyIfMissing && k in outros) return
+        outros[k] = "$msBeforeEnd:${year(item) ?: ""}"; outroFile.write(outros)
+    }
+
+    /** Beim Start: bisher je Zugang (nach Nummer) Gelerntes uebernehmen – Namen kommen aus dem Verlauf aller Zugaenge. */
+    fun backfill() = runCatching {
+        val files = AppDirs.root.listFiles().orEmpty()
+        files.filter { it.name.startsWith("history_") && it.name.endsWith(".json") }.forEach { hf ->
+            val pid = hf.name.removePrefix("history_").removeSuffix(".json")
+            val items = JsonFile(hf, ListSerializer(WatchEntry.serializer())) { emptyList() }.read()
+                .map { it.item }.filter { it.type == ContentType.SERIES }.distinctBy { it.key }
+            if (items.isEmpty()) return@forEach
+            val ins = JsonFile(AppDirs.file("intros_$pid.json"), MapSerializer(String.serializer(), String.serializer())) { emptyMap() }.read()
+            val outs = JsonFile(AppDirs.file("outros_$pid.json"), MapSerializer(String.serializer(), Long.serializer())) { emptyMap() }.read()
+            items.forEach { item ->
+                ins[item.key]?.split(":")?.mapNotNull { it.toLongOrNull() }?.takeIf { it.size == 2 }?.let { (a, b) -> setIntro(item, a, b, onlyIfMissing = true) }
+                outs[item.key]?.let { setOutro(item, it, onlyIfMissing = true) }
+            }
+        }
     }
 }

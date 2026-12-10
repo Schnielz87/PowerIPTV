@@ -120,3 +120,25 @@ export function usageInfo(acc) {
   if (active >= max) return { cls: 'full', text: `in Benutzung (${active} von ${max})` };
   return { cls: 'partial', text: `${active} von ${max} belegt – noch frei` };
 }
+
+/**
+ * Serie unabhaengig vom Zugang erkennen (wie Android SeriesIdentity): "Dexter: Wiedererwachen # DE" und
+ * "DE: Dexter: Wiedererwachen (2025)" ergeben denselben Schluessel; das Jahr trennt gleichnamige Serien.
+ */
+export function seriesNameKey(name) {
+  let n = String(name || '');
+  for (let i = 0; i < 2; i++) n = n.replace(/^\s*(\[[A-Za-z]{2,3}\]\*?|[A-Z]{2,3}\s*\*?\s*[:|\-–])\s*/, '');
+  n = n.replace(/\s*#.*$/, '').replace(/\((19|20)\d{2}\)/g, ' ')
+    .replace(/\b(hd|fhd|uhd|4k|sd|ger|german|deutsch|multi|dubbed|subbed|omu)\b/gi, ' ');
+  n = n.toLowerCase().replace(/[^0-9a-zà-ÿäöüß]+/g, ' ').trim();
+  return n.length >= 2 ? 'N:' + n : null;
+}
+
+export function seriesYear(item) {
+  const y = +(item && item.year);
+  if (y >= 1900 && y <= 2100) return y;
+  const m = /\((19|20)\d{2}\)/.exec((item && item.name) || '');
+  return m ? +m[0].slice(1, 5) : null;
+}
+
+export function sameYear(a, b) { return a == null || b == null || +a === +b; }

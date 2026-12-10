@@ -4,6 +4,7 @@ import { registerKeys } from './keys';
 import { isVega } from './vega';
 import { app, init, go, activateProfile, firstProfile } from './app';
 import { startReminders } from './reminders';
+import { learned } from './store';
 import { markStarted } from './webupdate';
 import splash from './ui/splash';
 import profiles, { profileEdit } from './ui/profiles';
@@ -30,6 +31,7 @@ function start() {
   // Fire TV (Vega OS): feste 1920x1080-Oberflaeche auf die echte Bildschirmgroesse skalieren
   if (isVega() && window.innerWidth && window.innerWidth !== 1920) document.documentElement.style.zoom = String(window.innerWidth / 1920);
   init(document.getElementById('app'));
+  learned.backfill(); // Gelerntes Intro/Abspann fuer alle Zugaenge
   go('splash', {
     done: () => {
       const p = firstProfile();

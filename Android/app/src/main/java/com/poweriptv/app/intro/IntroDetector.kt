@@ -43,8 +43,40 @@ class IntroDetector(
         private set
 
     /** Neue Folge beginnt. */
-    fun startEpisode(seriesKey: String, episodeUrl: String) {
-        val dir = File(baseDir, md5(seriesKey)).apply { mkdirs() }
+    fun startEpisode(seriesKey: String, episodeUrl: String) = startIn(File(baseDir, md5(seriesKey)), episodeUrl)
+
+    /**
+     * Neue Folge beginnt – Gelerntes gilt fuer die ganze App: Ordner nach Serienname (+ Jahr), damit ein auf
+     * Zugang 1 gelerntes Intro auch auf Zugang 2 (andere Serien-Nummer beim Anbieter) sofort erkannt wird.
+     */
+    fun startEpisode(item: com.poweriptv.app.data.ContentItem, episodeUrl: String) = startIn(dirFor(item), episodeUrl)
+
+    /** Ordner fuer eine Serie: nach Name (Vorlage von der Nummer uebernommen), bei Jahres-Konflikt nach Nummer. */
+    fun dirFor(item: com.poweriptv.app.data.ContentItem): File {
+        val idDir = File(baseDir, md5(item.key))
+        val nk = SeriesIdentity.key(item.name) ?: return idDir
+        val year = SeriesIdentity.year(item.name, item.year)
+        val nameDir = File(baseDir, md5(nk))
+        val yearFile = File(nameDir, "year")
+        val stored = yearFile.takeIf { it.exists() }?.let { runCatching { it.readText().trim().toInt() }.getOrNull() }
+        if (!SeriesIdentity.sameYear(stored, year)) return idDir // andere Serie gleichen Namens
+        runCatching {
+            nameDir.mkdirs()
+            if (year != null && stored == null) yearFile.writeText(year.toString())
+            val tpl = File(nameDir, templateName)
+            val old = File(idDir, templateName)
+            if (!tpl.exists() && old.exists()) old.copyTo(tpl)
+        }
+        return nameDir
+    }
+
+    /** Beim Start: vorhandene Vorlage (nach Nummer) in den Namens-Ordner uebernehmen – nur wenn es eine gibt. */
+    fun adoptTemplate(item: com.poweriptv.app.data.ContentItem) {
+        if (File(File(baseDir, md5(item.key)), templateName).exists()) dirFor(item)
+    }
+
+    private fun startIn(dirIn: File, episodeUrl: String) {
+        val dir = dirIn.apply { mkdirs() }
         seriesDir = dir
         episodeFile = File(dir, md5(episodeUrl) + ".fp")
         fp = episodeFile?.takeIf { it.exists() }?.let { readInts(it) }?.takeIf { it.size == frames } ?: IntArray(frames) { -1 }

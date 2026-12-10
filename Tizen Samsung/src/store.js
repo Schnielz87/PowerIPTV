@@ -1,6 +1,6 @@
 // Gespeicherte Daten auf dem Fernseher (localStorage) – gleiche Inhalte wie in Android/Windows.
 import { storage, uid } from './util';
-import { isAdult } from './rules';
+import { isAdult, seriesNameKey, seriesYear, sameYear } from './rules';
 
 // ---------- Einstellungen ----------
 const defaults = {
@@ -33,6 +33,41 @@ export const profiles = {
     ['fav', 'hist', 'pos', 'watched', 'intro', 'outro', 'lists', 'syncmeta'].forEach((k) => storage.remove(`${k}.${id}`));
   },
   newId: uid,
+};
+
+// ---------- Gelerntes Intro/Abspann fuer alle Zugaenge (nach Serienname + Jahr) ----------
+export const learned = {
+  get(kind, item) {
+    const k = seriesNameKey(item && item.name);
+    const v = k && storage.get(`learned.${kind}`, {})[k];
+    if (!v || !sameYear(v.y, seriesYear(item))) return null;
+    return v.v;
+  },
+  set(kind, item, value, onlyIfMissing) {
+    const k = seriesNameKey(item && item.name);
+    if (!k) return;
+    const all = storage.get(`learned.${kind}`, {});
+    if (onlyIfMissing && all[k]) return;
+    all[k] = { v: value, y: seriesYear(item) };
+    storage.set(`learned.${kind}`, all);
+  },
+  /** Beim Start: bisher je Zugang (nach Nummer) Gelerntes uebernehmen – Namen aus dem Verlauf aller Zugaenge. */
+  backfill() {
+    try {
+      profiles.list().forEach((p) => {
+        const hist = storage.get(`hist.${p.id}`, []);
+        const ins = storage.get(`intro.${p.id}`, {});
+        const outs = storage.get(`outro.${p.id}`, {});
+        hist.forEach((h) => {
+          const it = h && h.item;
+          if (!it || it.type !== 'SERIES') return;
+          const key = `${it.type}:${it.id}`;
+          if (ins[key]) this.set('intro', it, ins[key], true);
+          if (outs[key]) this.set('outro', it, outs[key], true);
+        });
+      });
+    } catch (e) { /* egal */ }
+  },
 };
 
 // ---------- Bibliothek je Zugang ----------
@@ -145,16 +180,23 @@ export class Library {
     return this.history.filter((h) => h.item.type !== 'LIVE' && h.duration > 0 && h.position > 10000 && h.position / h.duration < 0.95);
   }
 
-  setIntro(seriesKey, start, end) { this.intros[seriesKey] = [start, end]; storage.set(`intro.${this.pid}`, this.intros); }
-  intro(seriesKey) { return this.intros[seriesKey] || null; }
+  // Gelerntes je Serie: nach Nummer dieses Zugangs UND fuer die ganze App nach Serienname (+ Jahr), damit es
+  // auch auf einem anderen Zugang gilt, wo der Anbieter der Serie eine andere Nummer gibt. item ist optional.
+  setIntro(seriesKey, start, end, item) {
+    this.intros[seriesKey] = [start, end];
+    storage.set(`intro.${this.pid}`, this.intros);
+    if (item) learned.set('intro', item, [start, end]);
+  }
+  intro(seriesKey, item) { return this.intros[seriesKey] || (item ? learned.get('intro', item) : null); }
 
   /** Gelernter Abspann: so viele ms vor Folgen-Ende beginnt er (aus "Naechste Folge" waehrend des Abspanns). */
-  setOutro(seriesKey, msBeforeEnd) {
+  setOutro(seriesKey, msBeforeEnd, item) {
     const o = storage.get(`outro.${this.pid}`, {});
     o[seriesKey] = msBeforeEnd;
     storage.set(`outro.${this.pid}`, o);
+    if (item) learned.set('outro', item, msBeforeEnd);
   }
-  outro(seriesKey) { return storage.get(`outro.${this.pid}`, {})[seriesKey] || null; }
+  outro(seriesKey, item) { return storage.get(`outro.${this.pid}`, {})[seriesKey] || (item ? learned.get('outro', item) : null); }
 }
 
 /** Nur die noetigen Felder speichern (localStorage ist auf dem Fernseher knapp). */
