@@ -19,6 +19,12 @@ class IntroDetector(
     private val windowMs: Long = WINDOW_MS,
     /** Name der Vorlage (intro.tpl bzw. credits.tpl). */
     private val templateName: String = "intro.tpl",
+    /**
+     * Abspann: der gemeinsame Abschnitt zweier Folgen ist oft laenger als 3 Minuten (Abspann-Musik + Laufschrift).
+     * Dann wird nur sein Anfang (3 Min.) als Vorlage genommen – bisher wurde er verworfen und der Hinweis
+     * "Naechste Folge" kam erst ganz am Ende. Beim Vorspann bleibt ein so langer Abschnitt verdaechtig (verworfen).
+     */
+    private val allowLongCommon: Boolean = false,
 ) {
     data class Intro(val startMs: Long, val endMs: Long)
 
@@ -219,7 +225,11 @@ class IntroDetector(
             if (rs >= 0 && last - rs > bestLen) { bestLen = last - rs; bestStart = lo + rs * step }
         }
         val len = (bestLen + k) * step - fps // Ende etwas vorsichtiger (1 s)
-        return if (len in MIN_FRAMES..MAX_FRAMES) bestStart to (bestStart + len) else null
+        return when {
+            len in MIN_FRAMES..MAX_FRAMES -> bestStart to (bestStart + len)
+            len > MAX_FRAMES && allowLongCommon -> bestStart to (bestStart + MAX_FRAMES)
+            else -> null
+        }
     }
 
     private fun readInts(f: File): IntArray? = runCatching {

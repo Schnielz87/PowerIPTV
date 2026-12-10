@@ -133,7 +133,7 @@ class AppContainer(val app: Application) {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
                 val intro = com.poweriptv.app.intro.IntroDetector(java.io.File(app.filesDir, "intro"))
-                val credits = com.poweriptv.app.intro.IntroDetector(java.io.File(app.filesDir, "credits"), com.poweriptv.app.intro.IntroDetector.CREDITS_WINDOW_MS, "credits.tpl")
+                val credits = com.poweriptv.app.intro.IntroDetector(java.io.File(app.filesDir, "credits"), com.poweriptv.app.intro.IntroDetector.CREDITS_WINDOW_MS, "credits.tpl", allowLongCommon = true)
                 history.allItems().filter { it.type == com.poweriptv.app.data.ContentType.SERIES }.distinctBy { it.key }.forEach { item ->
                     resume.backfillByName(item)
                     runCatching { intro.adoptTemplate(item); credits.adoptTemplate(item) }

@@ -1120,7 +1120,7 @@ class PlayerActivity : ComponentActivity() {
     // Abspann per Ton-Vergleich: die letzten 8 Minuten zweier Folgen einer Serie vergleichen (gleiche Abspann-Musik),
     // danach in jeder Folge live erkennen. Alles nur auf dem Geraet – nichts wird verschickt.
     private val creditsDetector by lazy {
-        com.poweriptv.app.intro.IntroDetector(File(filesDir, "credits"), com.poweriptv.app.intro.IntroDetector.CREDITS_WINDOW_MS, "credits.tpl")
+        com.poweriptv.app.intro.IntroDetector(File(filesDir, "credits"), com.poweriptv.app.intro.IntroDetector.CREDITS_WINDOW_MS, "credits.tpl", allowLongCommon = true)
     }
     private var creditsStarted = false
     private var creditsLogged = false
