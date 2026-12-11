@@ -572,6 +572,7 @@ class PlayerActivity : ComponentActivity() {
                         while (true) {
                             delay(500)
                             checkNoPicture()
+                            checkNoAudio()
                             if (introDetector.active) {
                                 val p = player.currentPosition
                                 val d = player.duration
@@ -859,6 +860,27 @@ class PlayerActivity : ComponentActivity() {
         if (now - playingSince > 6_000) {
             if (switchToVlc(force = true, reason = "kein Bild nach 6 s")) toast = "Kein Bild im Standard-Player – wechsle zu VLC …"
             else { playingSince = Long.MAX_VALUE / 2; toast = "Kein Bild – dieses Format kann der Standard-Player hier evtl. nicht (Einstellungen → Wiedergabe → Automatisch)" }
+        }
+    }
+
+    /**
+     * Bild laeuft, aber der Standard-Player hat GAR KEINE Tonspur gefunden (Audio-Auswahl leer) – z.B. weil die Datei
+     * den Ton in einer Form enthaelt, die sein Datei-Leser nicht erkennt. Nicht abspielbare, aber erkannte Tonspuren
+     * faengt onTracksChanged ab. Laeuft das Bild 4 s ohne jede Tonspur -> automatisch VLC (erkennt mehr Formate).
+     */
+    private var noAudioSince = 0L
+    private fun checkNoAudio() {
+        if (switchedToVlc || watchingRecording || playingBuffer || timeshiftActive) return
+        val tracks = player.currentTracks
+        val hasVideo = tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+        val anyAudio = tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }
+        if (!player.isPlaying || firstFrameAt == 0L || !hasVideo || anyAudio) { noAudioSince = 0L; return }
+        val now = System.currentTimeMillis()
+        if (noAudioSince == 0L) { noAudioSince = now; return }
+        if (now - noAudioSince > 4_000) {
+            noAudioSince = Long.MAX_VALUE / 2
+            if (switchToVlc(force = true, reason = "keine Tonspur gefunden")) toast = "Kein Ton im Standard-Player – wechsle zu VLC …"
+            else toast = "Kein Ton – diese Datei kann der Standard-Player hier nicht (Einstellungen → Wiedergabe → VLC)"
         }
     }
 
@@ -1318,7 +1340,7 @@ class PlayerActivity : ComponentActivity() {
         val entry = queue[container.playIndex]
         if (!rescuing) rescue.reset()
         title = entry.title
-        firstFrameAt = 0L; playingSince = 0L
+        firstFrameAt = 0L; playingSince = 0L; noAudioSince = 0L
         // Live-TV: beim Umschalten immer kurz die Sender-Infos zeigen
         // zapInfo: Leiste zeigt nur die Infos – Hoch/Runter schaltet weiter, erst OK holt die Bedienknoepfe
         if (entry.live) { lastInteraction = System.currentTimeMillis(); zapInfo = true; playerView?.showController() }
