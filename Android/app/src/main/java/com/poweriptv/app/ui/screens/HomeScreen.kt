@@ -67,6 +67,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -168,6 +170,18 @@ fun HomeScreen(
     fun fr(key: String) = focusMap.getOrPut(key) { FocusRequester() }
     fun Modifier.homeFocus(key: String) = this.focusRequester(fr(key))
         .onFocusChanged { if (it.isFocused) lastFocus = key }
+    // Fernbedienung: Von oben/unten in eine Reihe -> immer die erste sichtbare Kachel (nicht die geometrisch
+    // "naechste", die oft die zweite war, weil die Kachel/Ueberschrift darueber breiter ist).
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    fun Modifier.enterFirst(state: androidx.compose.foundation.lazy.LazyListState, keyAt: (Int) -> String?) = this
+        .focusProperties {
+            enter = { dir ->
+                if (dir == androidx.compose.ui.focus.FocusDirection.Down || dir == androidx.compose.ui.focus.FocusDirection.Up)
+                    keyAt(state.firstVisibleItemIndex)?.let { fr(it) } ?: FocusRequester.Default
+                else FocusRequester.Default
+            }
+        }
+        .focusGroup()
     // Fernbedienung: am linken Rand nach links -> rechts wieder herein (und umgekehrt), innerhalb der Zeile
     fun Modifier.wrapRow(keys: List<String>, key: String) = this.onPreviewKeyEvent { ev ->
         if (ev.type != androidx.compose.ui.input.key.KeyEventType.KeyDown || keys.size < 2) return@onPreviewKeyEvent false
@@ -319,7 +333,12 @@ fun HomeScreen(
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                        val contState = androidx.compose.foundation.lazy.rememberLazyListState()
+                        LazyRow(
+                            Modifier.enterFirst(contState) { i -> cont.getOrNull(i)?.let { "c_" + it.first.key } },
+                            state = contState,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp),
+                        ) {
                             items(cont, key = { "c_" + it.first.key }) { (item, progress, sub) ->
                                 Column(
                                     Modifier.width(130.dp).homeFocus("c_" + item.key).clip(RoundedCornerShape(10.dp)).tvFocus(RoundedCornerShape(10.dp))
@@ -378,7 +397,12 @@ fun HomeScreen(
                                 Text(label, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 Text("  Alle anzeigen ›", color = BrandCyan, style = MaterialTheme.typography.bodySmall)
                             }
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
+                            val rowState = androidx.compose.foundation.lazy.rememberLazyListState()
+                            LazyRow(
+                                Modifier.enterFirst(rowState) { i -> list.getOrNull(i)?.let { "r_" + type.name + "_" + it.key } },
+                                state = rowState,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp),
+                            ) {
                                 items(list, key = { it.key }) { item ->
                                     // Filme/Serien im Hochformat (Poster), Sender im Querformat (Logo)
                                     val poster = type != ContentType.LIVE

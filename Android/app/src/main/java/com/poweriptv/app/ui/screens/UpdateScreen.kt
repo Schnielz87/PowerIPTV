@@ -82,8 +82,10 @@ fun UpdateScreen(container: AppContainer, onBack: () -> Unit) {
                         LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
                         Text("${(p * 100).toInt()} %", style = MaterialTheme.typography.bodySmall)
                     }
-                    Button(onClick = { u.downloadAndInstall() }, enabled = progress == null, modifier = Modifier.tvFocus(RoundedCornerShape(50))) {
-                        Text("Jetzt herunterladen & installieren")
+                    // Nicht deaktivieren: ein deaktivierter Knopf verliert den Fokus, die Fernbedienung sprang dann
+                    // auf den Zurueck-Pfeil. Stattdessen waehrend des Ladens Klicks ignorieren.
+                    Button(onClick = { if (progress == null) u.downloadAndInstall() }, modifier = Modifier.tvFocus(RoundedCornerShape(50))) {
+                        Text(if (progress == null) "Jetzt herunterladen & installieren" else "Wird heruntergeladen …")
                     }
                     if (!u.canInstall()) {
                         Text("Einmalig nötig: „Unbekannte Apps installieren“ für Portiva erlauben (wird beim Tippen geöffnet).",
@@ -97,7 +99,7 @@ fun UpdateScreen(container: AppContainer, onBack: () -> Unit) {
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { u.check() }, enabled = !checking, modifier = Modifier.tvFocus(RoundedCornerShape(50))) { Text("Nach Updates suchen") }
+                    OutlinedButton(onClick = { if (!checking) u.check() }, modifier = Modifier.tvFocus(RoundedCornerShape(50))) { Text(if (checking) "Suche läuft …" else "Nach Updates suchen") }
                     if (checking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 }
                 status?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
