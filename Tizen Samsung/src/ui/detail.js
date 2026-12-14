@@ -16,7 +16,9 @@ export default function detail({ item }) {
   const backdrop = imgDiv('backdrop', item.logo);
   const cover = imgDiv('detail-cover', item.logo);
   const meta = h('div.meta');
-  const plot = h('div.plot', null, '');
+  // Beschreibung anwaehlbar: Hoch/Runter blaettern den Text, an Anfang/Ende geht es zu den Knoepfen weiter
+  // (vorher war langer Text abgeschnitten und liess sich nicht lesen).
+  const plot = focusable(h('div.plot', null, ''));
   const buttons = h('div.buttons');
   const seasonsBox = h('div.seasons.scroll-x');
   const episodesBox = h('div.episodes.scroll-y');
@@ -233,6 +235,11 @@ export default function detail({ item }) {
     },
     onKey(code) {
       const f = getFocus();
+      if (f === plot && (code === KEY.DOWN || code === KEY.UP)) {
+        const step = 108;
+        if (code === KEY.DOWN && plot.scrollTop + plot.clientHeight < plot.scrollHeight - 2) { plot.scrollTop += step; return true; }
+        if (code === KEY.UP && plot.scrollTop > 0) { plot.scrollTop = Math.max(0, plot.scrollTop - step); return true; }
+      }
       if ((code === KEY.YELLOW || code === KEY.INFO) && f && f._episode) { episodeMenu(f); return true; }
       if (code === KEY.RED) { if (favBtn) favBtn._onEnter(); return true; }
       return false;

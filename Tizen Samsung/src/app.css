@@ -175,6 +175,7 @@ body:not(.video-mode) #html-player { visibility: hidden; }
 .meta span { margin-right: 22px; }
 .fsk { display: inline-block; padding: 2px 12px; border-radius: 8px; background: #FFC542; color: #06101F; font-weight: 800; }
 .plot { font-size: 25px; line-height: 36px; color: #DDE7F3; max-height: 180px; overflow: hidden; margin-bottom: 24px; }
+.plot.focusable { border: 2px solid transparent; border-radius: 10px; padding: 2px 10px; margin-left: -12px; scroll-behavior: smooth; }
 .buttons { display: flex; flex-direction: row; flex-wrap: wrap; }
 .seasons { display: flex; flex-direction: row; padding: 20px 80px 0; overflow: hidden; flex: 0 0 auto; }
 .episodes { flex: 1 1 auto; min-height: 0; padding: 14px 80px 40px; }

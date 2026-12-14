@@ -4,6 +4,12 @@ package com.poweriptv.app.ui.screens
 
 import com.poweriptv.app.ui.components.focusMemory
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -303,7 +309,9 @@ fun MovieDetailScreen(container: AppContainer, onBack: () -> Unit) {
 
     DetailScaffold(item.name, info?.backdrop, onBack, actions = { FavoriteButton(container, item) }) { padding ->
         if (loading) { LoadingBox(Modifier.padding(padding)); return@DetailScaffold }
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState) {
             item {
                 val i = info
                 Header(
@@ -354,7 +362,30 @@ fun MovieDetailScreen(container: AppContainer, onBack: () -> Unit) {
                 }
             }
             item {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Fernbedienung: Beschreibung ist anwaehlbar (nach unten von den Knoepfen). Dort blaettern Runter/Hoch
+                // den Text weiter; ganz oben fuehrt Hoch wieder zu den Knoepfen. Vorher war der Text abgeschnitten
+                // und liess sich am Fernseher nicht scrollen (nichts darunter war anwaehlbar).
+                Column(
+                    Modifier
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .onPreviewKeyEvent { ev ->
+                            if (ev.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                            val step = listState.layoutInfo.viewportSize.height * 0.4f
+                            when (ev.key) {
+                                androidx.compose.ui.input.key.Key.DirectionDown ->
+                                    listState.canScrollForward.also { if (it) scope.launch { listState.animateScrollBy(step) } }
+                                androidx.compose.ui.input.key.Key.DirectionUp ->
+                                    (listState.firstVisibleItemIndex >= 1 && (listState.firstVisibleItemIndex > 1 || listState.firstVisibleItemScrollOffset > 0))
+                                        .also { if (it) scope.launch { listState.animateScrollBy(-step) } }
+                                else -> false
+                            }
+                        }
+                        .tvFocus(RoundedCornerShape(10.dp), 1f)
+                        .focusable()
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     info?.plot?.let { Text(it) }
                     EnglishPlotHint(container, info?.plot)
                     info?.cast?.let { Text("Besetzung: $it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
