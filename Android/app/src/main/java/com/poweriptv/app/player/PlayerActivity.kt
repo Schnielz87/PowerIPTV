@@ -586,6 +586,7 @@ class PlayerActivity : ComponentActivity() {
                                 if (creditsDetector.active) creditsDetector.feed(values, introFp, p)
                             }
                             if (!watchingRecording && !timeshiftActive) updateEpisodeFlow(player.currentPosition, player.duration, player.isPlaying)
+                            trackResume()
                             checkSleep()
                         }
                     }
@@ -920,8 +921,29 @@ class PlayerActivity : ComponentActivity() {
     private fun saveResume() {
         val e = current() ?: return
         if (e.live || playingBuffer || timeshiftActive) return
+        // Nach einem Haenger/Fehler meldet der Player oft keine Laenge bzw. Position 0 -> zuletzt bekannte Werte nehmen
+        // (sonst wurde nichts gespeichert und der Film begann nach dem Neuverbinden wieder von vorne)
+        val broken = player.playbackState == Player.STATE_IDLE || player.playerError != null
+        val dur = player.duration.takeIf { it > 0 && !broken } ?: lastDur
+        val pos = if (broken) lastPos else player.currentPosition
+        if (dur > 0) container.resume.save(e.url, pos, dur)
+    }
+
+    /** Letzte sichere Position/Laenge des laufenden Titels (fuer Haenger/Abstuerze). */
+    private var lastPos = 0L
+    private var lastDur = 0L
+    private var lastAutoSave = 0L
+
+    /** Alle 0,5 s: Stand mitschreiben, alle 15 s sichern – auch wenn die App haengt oder abstuerzt, bleibt er erhalten. */
+    private fun trackResume() {
+        val e = current() ?: return
+        if (e.live || playingBuffer || timeshiftActive || !player.isPlaying) return
+        val pos = player.currentPosition
         val dur = player.duration
-        if (dur > 0) container.resume.save(e.url, player.currentPosition, dur)
+        if (dur <= 0 || pos < 30_000L) return
+        lastPos = pos; lastDur = dur
+        val now = System.currentTimeMillis()
+        if (now - lastAutoSave >= 15_000L) { lastAutoSave = now; container.resume.save(e.url, pos, dur) }
     }
 
     /** Gesammeltes Spulen: mehrere Tastendruecke = EIN Sprung (jeder Sprung kostet eine neue Verbindung zum Anbieter). */
@@ -1331,6 +1353,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun play(index: Int) {
         saveResume()
+        lastPos = 0L; lastDur = 0L; lastAutoSave = System.currentTimeMillis()
         stopTimeshift()
         val queue = container.playQueue
         if (queue.isEmpty()) { finish(); return }

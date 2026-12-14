@@ -298,6 +298,11 @@ class VlcPlayerActivity : ComponentActivity() {
                                 val t = runCatching { mediaPlayer.time }.getOrDefault(0L)
                                 val l = runCatching { mediaPlayer.length }.getOrDefault(0L)
                                 updateEpisodeFlow(t, l, playing)
+                                // Stand alle 15 s sichern (auch bei Haenger/Absturz bleibt er erhalten)
+                                if (playing && t >= 30_000L && l > 0 && resumeTarget <= 0 && System.currentTimeMillis() - lastAutoSave >= 15_000L) {
+                                    lastAutoSave = System.currentTimeMillis()
+                                    current()?.takeIf { !it.live }?.let { container.resume.save(it.url, t, l) }
+                                }
                             }
                             checkSleep()
                             checkStall()
@@ -842,6 +847,8 @@ class VlcPlayerActivity : ComponentActivity() {
         android.widget.Toast.makeText(this, "Läuft jetzt auf „$name“", android.widget.Toast.LENGTH_SHORT).show()
         finish()
     }
+
+    private var lastAutoSave = 0L
 
     private fun saveResume() {
         val e = current() ?: return
