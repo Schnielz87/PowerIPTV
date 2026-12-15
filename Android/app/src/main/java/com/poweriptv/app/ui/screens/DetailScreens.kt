@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 
 package com.poweriptv.app.ui.screens
 
@@ -35,6 +35,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.foundation.border
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import com.poweriptv.app.ui.components.WatchedOverlay
@@ -209,7 +211,12 @@ private fun DetailScaffold(
 }
 
 @Composable
-private fun Header(title: String, cover: String?, backdrop: String?, lines: List<String>, ageRating: com.poweriptv.app.data.AgeRating? = null, extra: @Composable () -> Unit) {
+private fun Header(
+    title: String, cover: String?, backdrop: String?, lines: List<String>, ageRating: com.poweriptv.app.data.AgeRating? = null,
+    /** Listen, in denen der Titel steckt (Standard-Liste zuerst): "In deinen Listen: ♥ Favoriten · Bud Spencer & …". */
+    inLists: List<Pair<String, Boolean>> = emptyList(),
+    extra: @Composable () -> Unit,
+) {
     val large = largeDetail()
     Box(Modifier.fillMaxWidth()) {
         // Handy: Bild-Streifen hinter dem Kopf (Tablet/TV: Vollbild-Hintergrund der Seite)
@@ -238,6 +245,7 @@ private fun Header(title: String, cover: String?, backdrop: String?, lines: List
                     )
                     ageRating?.let { Spacer(Modifier.width(12.dp)); FskBadge(it, if (large) 40.dp else 32.dp) }
                 }
+                if (inLists.isNotEmpty()) InListsRow(inLists, large)
                 lines.forEach {
                     Text(
                         it,
@@ -251,6 +259,42 @@ private fun Header(title: String, cover: String?, backdrop: String?, lines: List
             }
         }
     }
+}
+
+/** "In deinen Listen:" mit einem Schildchen je Liste (Favoriten mit Herz, eigene Listen mit Haken). */
+@Composable
+private fun InListsRow(lists: List<Pair<String, Boolean>>, large: Boolean) {
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier.padding(vertical = 4.dp),
+    ) {
+        Text(
+            "In deinen Listen:",
+            style = if (large) MaterialTheme.typography.bodyMedium.copy(shadow = readableShadow) else MaterialTheme.typography.bodySmall,
+            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f),
+            modifier = Modifier.align(Alignment.CenterVertically),
+        )
+        lists.forEach { (name, isDefault) ->
+            val accent = if (isDefault) androidx.compose.ui.graphics.Color(0xFFFF5370) else com.poweriptv.app.ui.theme.BrandCyan
+            Row(
+                Modifier.clip(RoundedCornerShape(50)).background(accent.copy(alpha = 0.18f))
+                    .border(1.dp, accent, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (isDefault) Icons.Filled.Favorite else Icons.Filled.Check, null, tint = accent, modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(name, style = MaterialTheme.typography.labelMedium, color = androidx.compose.ui.graphics.Color.White, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** Listen, in denen [item] steckt: (Name, ist Standard-Liste). */
+@Composable
+private fun listsOf(container: AppContainer, item: com.poweriptv.app.data.ContentItem): List<Pair<String, Boolean>> {
+    val all by container.favorites.lists.collectAsState()
+    return all.filter { l -> l.items.any { it.key == item.key } }.map { l -> l.name to (l.id == all.firstOrNull()?.id) }
 }
 
 /** FSK-Kennzeichen in den offiziellen Farben (0 weiss, 6 gelb, 12 gruen, 16 blau, 18 rot). */
@@ -319,6 +363,7 @@ fun MovieDetailScreen(container: AppContainer, onBack: () -> Unit) {
                     cover = i?.cover ?: item.logo,
                     backdrop = i?.backdrop,
                     ageRating = ageRating,
+                    inLists = listsOf(container, item),
                     lines = listOfNotNull(
                         i?.genre?.let { "Genre: $it" },
                         i?.releaseDate?.let { "Erscheinungsdatum: $it" },
@@ -344,7 +389,8 @@ fun MovieDetailScreen(container: AppContainer, onBack: () -> Unit) {
                         Text("Offline", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.width(8.dp))
                         AddToListButton(container, item)
-                        Text("Liste", style = MaterialTheme.typography.bodySmall)
+                        val n = listsOf(container, item).size
+                        Text(if (n == 0) "Liste" else if (n == 1) "In 1 Liste" else "In $n Listen", style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.width(8.dp))
                         // Gesehen-Markierung (wird beim Zuendeschauen automatisch gesetzt)
                         val rv by container.resume.version.collectAsState()
@@ -484,6 +530,7 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                             cover = i.cover,
                             backdrop = i.backdrop,
                             ageRating = ageRating,
+                            inLists = listsOf(container, item),
                             lines = listOfNotNull(
                                 i.genre?.let { "Genre: $it" },
                                 i.releaseDate?.let { "Erscheinungsdatum: $it" },
@@ -492,7 +539,8 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 AddToListButton(container, item)
-                                Text("Zu Liste hinzufuegen", style = MaterialTheme.typography.bodySmall)
+                                val n = listsOf(container, item).size
+                                Text(if (n == 0) "Zu Liste hinzufügen" else if (n == 1) "In 1 Liste" else "In $n Listen", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }

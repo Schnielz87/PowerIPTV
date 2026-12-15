@@ -43,6 +43,7 @@ fun SearchScreen(app: AppState) {
     val src = app.source ?: return
     val lib = app.library ?: return
     val favorites by lib.favorites.collectAsState()
+    val ownLists by lib.lists.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     var all by remember(app.dataVersion) { mutableStateOf<Map<ContentType, List<ContentItem>>?>(null) }
     var results by remember { mutableStateOf<Map<ContentType, List<ContentItem>>>(emptyMap()) }
@@ -69,7 +70,7 @@ fun SearchScreen(app: AppState) {
             }
         }
     }
-    val favKeys = remember(favorites) { favorites.map { it.key }.toSet() }
+    val favKeys = remember(favorites, ownLists) { (favorites.map { it.key } + ownLists.flatMap { l -> l.items.map { it.key } }).toSet() }
 
     Column(Modifier.fillMaxSize().padding(28.dp)) {
         Text("Suche", style = MaterialTheme.typography.headlineMedium)

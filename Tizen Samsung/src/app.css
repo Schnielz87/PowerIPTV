@@ -344,3 +344,10 @@ body.video-mode #toast { bottom: auto; top: 150px; }
 
 .link-btn { display: inline-flex; align-items: center; }
 .link-ico { width: 34px; height: 34px; margin-right: 6px; vertical-align: middle; }
+
+/* Filmseite: "In deinen Listen: ❤ Favoriten  ✓ Bud Spencer & Terence Hill" */
+.in-lists { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; }
+.in-lists:empty { display: none; }
+.in-lists .lbl { font-size: 22px; color: rgba(255, 255, 255, 0.8); }
+.in-lists .chip { font-size: 20px; font-weight: 600; padding: 4px 14px; border-radius: 999px; border: 2px solid #5EC4F2; background: rgba(94, 196, 242, 0.18); }
+.in-lists .chip.fav { border-color: #FF5370; background: rgba(255, 83, 112, 0.18); }

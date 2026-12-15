@@ -27,6 +27,7 @@ struct DetailView: View {
                         }.font(.subheadline).foregroundColor(.secondary)
                         if let g = movie?.genre ?? series?.genre { Text(g).font(.subheadline).foregroundColor(.secondary) }
                         if let d = movie?.duration { Text(d).font(.subheadline).foregroundColor(.secondary) }
+                        inListsLine
                         buttons
                     }
                 }
@@ -65,6 +66,36 @@ struct DetailView: View {
         }
         .task { await load() }
         .onAppear { tick += 1 }
+        .onChange(of: app.listPickerFor == nil) { _ in tick += 1 }
+    }
+
+    /** "In deinen Listen: ♥ Favoriten · ✓ Bud Spencer & Terence Hill" (nur wenn der Titel in einer Liste steckt). */
+    @ViewBuilder private var inListsLine: some View {
+        let _ = tick
+        let fav = app.library?.isFavorite(item) == true
+        let names = app.library?.listNames(item) ?? []
+        if fav || !names.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("In deinen Listen:").font(.caption).foregroundColor(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if fav { listChip("heart.fill", "Favoriten", .pink) }
+                        ForEach(names, id: \.self) { n in listChip("checkmark", n, Brand.cyan) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func listChip(_ icon: String, _ name: String, _ color: Color) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: icon).font(.caption2.bold())
+            Text(name).font(.caption.weight(.semibold)).lineLimit(1)
+        }
+        .foregroundColor(color)
+        .padding(.horizontal, 10).padding(.vertical, 4)
+        .background(Capsule().fill(color.opacity(0.18)))
+        .overlay(Capsule().stroke(color, lineWidth: 1))
     }
 
     @ViewBuilder private var buttons: some View {

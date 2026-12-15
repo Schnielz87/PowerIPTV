@@ -4,6 +4,7 @@ import androidx.compose.foundation.ContextMenuArea
 import androidx.compose.foundation.ContextMenuItem
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -126,6 +127,10 @@ fun DetailScreen(app: AppState, item: ContentItem) {
         }
     }
     val isFav = favorites.any { it.key == item.key }
+    // "In deinen Listen": Favoriten (Herz) und eigene Listen (Haken), in denen der Titel steckt
+    val ownLists by lib.lists.collectAsState()
+    val inLists = (if (isFav) listOf("Favoriten" to true) else emptyList()) +
+        ownLists.filter { l -> l.items.any { it.key == item.key } }.map { it.name to false }
     val backdrop = movie?.backdrop ?: series?.backdrop
     val cover = movie?.cover ?: series?.cover ?: item.logo
     // Deutsche Beschreibung/Genres von TMDB (viele Anbieter liefern nur den englischen Text)
@@ -176,6 +181,21 @@ fun DetailScreen(app: AppState, item: ContentItem) {
                             ?: fskOf(age)?.let { "FSK $it" to fskColor(it) })?.let { (label, color) -> Pill(label, color, Color.White) }
                         (movie?.duration ?: german?.runtimeMin?.let { com.poweriptv.app.data.XtreamSource.minutesText(it) })?.let { Pill(it) }
                         if (item.key in watched) WatchedBadge()
+                    }
+                    if (inLists.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("In deinen Listen:", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        inLists.forEach { (name, isDefault) ->
+                            val accent = if (isDefault) Danger else BrandCyan
+                            Row(
+                                Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(accent.copy(alpha = 0.18f))
+                                    .border(1.dp, accent, androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(if (isDefault) Icons.Filled.Favorite else Icons.Filled.Check, null, tint = accent, modifier = Modifier.size(14.dp))
+                                Spacer(Modifier.width(5.dp))
+                                Text(name, fontSize = 13.sp, color = Color.White, maxLines = 1)
+                            }
+                        }
                     }
                     genre?.let { Text(it, color = BrandCyan) }
                     plot?.let { Text(it, style = MaterialTheme.typography.bodyLarge, lineHeight = 24.sp) }
@@ -239,7 +259,9 @@ fun DetailScreen(app: AppState, item: ContentItem) {
                             }
                         }
                         OutlinedButton(onClick = { app.listPickerFor = item }, modifier = Modifier.handCursor()) {
-                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null); Spacer(Modifier.width(6.dp)); Text("Liste")
+                            Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null); Spacer(Modifier.width(6.dp))
+                            val n = inLists.count { !it.second }
+                            Text(if (n == 0) "Liste" else if (n == 1) "In 1 Liste" else "In $n Listen")
                         }
                         OutlinedButton(onClick = { com.poweriptv.desktop.ui.shareWhatsApp(item) }, modifier = Modifier.handCursor()) {
                             Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Teilen")

@@ -22,7 +22,9 @@ export default function detail({ item }) {
   const buttons = h('div.buttons');
   const seasonsBox = h('div.seasons.scroll-x');
   const episodesBox = h('div.episodes.scroll-y');
-  const info = h('div.detail-info', null, h('h2', null, item.name), meta, plot, buttons);
+  // "In deinen Listen": Favoriten und eigene Listen, in denen der Titel steckt
+  const inLists = h('div.in-lists');
+  const info = h('div.detail-info', null, h('h2', null, item.name), meta, inLists, plot, buttons);
   const body = h('div.inner', null, topbar(isSeries ? 'Serie' : 'Film'), h('div.detail-top', null, cover, info), isSeries ? seasonsBox : null, isSeries ? episodesBox : null);
   const el = h('div.page.detail' + (isSeries ? '.series' : ''), null, backdrop, h('div.shade'), body);
   let data = null;
@@ -50,11 +52,28 @@ export default function detail({ item }) {
 
   function favLabel() { return lib.isFavorite(item) ? '❤ Favorit' : '♡ Zu Favoriten'; }
 
+  function renderInLists() {
+    clear(inLists);
+    const names = lib.listsOf(item);
+    const fav = lib.isFavorite(item);
+    if (!fav && !names.length) return;
+    inLists.appendChild(h('span.lbl', null, 'In deinen Listen:'));
+    if (fav) inLists.appendChild(h('span.chip.fav', null, '❤ Favoriten'));
+    names.forEach((n) => inLists.appendChild(h('span.chip', null, '✓ ' + n)));
+  }
+
+  function listLabel() {
+    const n = lib.listsOf(item).length;
+    return n === 0 ? '☰ Zu Liste' : n === 1 ? '☰ In 1 Liste' : `☰ In ${n} Listen`;
+  }
+
   function renderButtons() {
+    renderInLists();
     clear(buttons);
     favBtn = button(favLabel(), () => {
       const f = lib.toggleFavorite(item);
       favBtn.textContent = favLabel();
+      renderInLists();
       toast(f ? 'Zu Favoriten hinzugefügt' : 'Aus Favoriten entfernt');
     });
     if (!isSeries) {
@@ -69,7 +88,7 @@ export default function detail({ item }) {
         buttons.appendChild(button('▶ Abspielen', () => go('player', { item: playItem }), '.primary.autofocus'));
       }
       buttons.appendChild(favBtn);
-      buttons.appendChild(button('☰ Zu Liste', () => listPicker(item)));
+      buttons.appendChild(button(listLabel(), () => listPicker(item, () => renderButtons())));
       const watched = lib.isWatched(key);
       buttons.appendChild(button(watched ? 'Als ungesehen markieren' : 'Als gesehen markieren', () => { lib.setWatched(key, !watched); renderButtons(); }));
     } else {
@@ -80,7 +99,7 @@ export default function detail({ item }) {
           () => playEpisode(next, pos), '.primary.autofocus'));
       }
       buttons.appendChild(favBtn);
-      buttons.appendChild(button('☰ Zu Liste', () => listPicker(item)));
+      buttons.appendChild(button(listLabel(), () => listPicker(item, () => renderButtons())));
     }
     const f = buttons.querySelector('.autofocus');
     const g = getFocus();

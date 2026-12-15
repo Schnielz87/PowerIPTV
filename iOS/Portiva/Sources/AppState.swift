@@ -107,6 +107,10 @@ final class Library: ObservableObject {
     }
 
     func isFavorite(_ i: ContentItem) -> Bool { favorites.contains { $0.key == i.key } }
+    /** Eigene Listen, in denen der Titel steckt (Namen). */
+    func listNames(_ i: ContentItem) -> [String] { lists.filter { l in l.items.contains { $0.key == i.key } }.map { $0.name } }
+    /** In den Favoriten ODER einer eigenen Liste (Herz auf dem Poster). */
+    func isListed(_ i: ContentItem) -> Bool { isFavorite(i) || lists.contains { l in l.items.contains { $0.key == i.key } } }
 
     @discardableResult
     func toggleFavorite(_ i: ContentItem) -> Bool {

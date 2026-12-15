@@ -68,7 +68,7 @@ struct ItemCard: View {
                     .aspectRatio(item.type == .LIVE ? 16 / 10 : 2 / 3, contentMode: .fit)
                     .background(Brand.surfaceHigh)
                     .clipped()
-                if app.library?.isFavorite(item) == true {
+                if app.library?.isListed(item) == true {
                     Image(systemName: "heart.fill").foregroundColor(.pink).padding(6).background(Circle().fill(.black.opacity(0.6))).padding(6)
                 }
                 if let r = item.rating, r > 0 {

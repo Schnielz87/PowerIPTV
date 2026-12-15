@@ -75,7 +75,7 @@ export function itemCard(item, onEnter, opts = {}) {
     return focusable(el, onEnter, opts.extra || {});
   }
   const img = imgDiv('img', item.logo);
-  if (lib && lib.isFavorite(item)) img.appendChild(h('div.tag.fav', null, '❤'));
+  if (lib && lib.isListed(item)) img.appendChild(h('div.tag.fav', null, '❤'));
   if (item.rating) img.appendChild(h('div.tag.rating', null, '★ ' + (Math.round(item.rating * 10) / 10)));
   const key = lib && lib.key(item);
   if (lib && item.type === T.MOVIE) {

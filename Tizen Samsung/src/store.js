@@ -105,6 +105,10 @@ export class Library {
 
   // ---------- Eigene Listen (wie Android/Windows: Sender, Filme und Serien gemischt) ----------
   saveLists() { storage.set(`lists.${this.pid}`, this.lists); }
+  /** Namen der eigenen Listen, in denen der Titel steckt. */
+  listsOf(item) { return this.lists.filter((l) => l.items.some((i) => this.key(i) === this.key(item))).map((l) => l.name); }
+  /** In den Favoriten ODER einer eigenen Liste (Herz auf dem Poster). */
+  isListed(item) { return this.isFavorite(item) || this.lists.some((l) => l.items.some((i) => this.key(i) === this.key(item))); }
   isInList(listId, item) {
     const l = this.lists.find((x) => x.id === listId);
     return !!l && l.items.some((i) => this.key(i) === this.key(item));

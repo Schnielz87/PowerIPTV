@@ -365,14 +365,14 @@ fun androidx.compose.foundation.layout.BoxScope.WatchedOverlay(watched: Boolean,
     }
 }
 
-/** Kleines Herz oben links (Favorit). */
+/** Herz oben links: in den Favoriten oder einer eigenen Liste (gruener Gesehen-Haken bleibt oben rechts). */
 @Composable
 fun androidx.compose.foundation.layout.BoxScope.FavoriteBadge() {
     Box(
-        Modifier.align(Alignment.TopStart).padding(5.dp).size(22.dp)
+        Modifier.align(Alignment.TopStart).padding(5.dp).size(24.dp)
             .clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color(0xCC000000)),
         contentAlignment = Alignment.Center,
-    ) { Icon(androidx.compose.material.icons.Icons.Filled.Favorite, "Favorit", tint = androidx.compose.ui.graphics.Color(0xFFFF5370), modifier = Modifier.size(14.dp)) }
+    ) { Icon(androidx.compose.material.icons.Icons.Filled.Favorite, "In einer Liste", tint = androidx.compose.ui.graphics.Color(0xFFFF5370), modifier = Modifier.size(15.dp)) }
 }
 
 /** Favorit umschalten – ueberall gleich, mit kurzer Rueckmeldung. */

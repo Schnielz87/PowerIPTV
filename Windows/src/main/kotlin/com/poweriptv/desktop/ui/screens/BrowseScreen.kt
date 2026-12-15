@@ -117,6 +117,8 @@ fun BrowseScreen(app: AppState, type: ContentType) {
     val src = app.source ?: return
     val lib = app.library ?: return
     val favorites by lib.favorites.collectAsState()
+    // Herz auf Postern: Favoriten ODER eine eigene Liste
+    val ownLists by lib.lists.collectAsState()
     val watched by lib.watched.collectAsState()
     val history by lib.history.collectAsState()
     val settings by app.settings.state.collectAsState()
@@ -303,7 +305,7 @@ fun BrowseScreen(app: AppState, type: ContentType) {
                         else -> if (searching) "Nichts gefunden" else "Keine Einträge"
                     },
                 )
-                else -> ContentGrid(app, type, list, favorites.map { it.key }.toSet(), watched, resetKey = "$selected|$appliedQuery|$filter")
+                else -> ContentGrid(app, type, list, (favorites.map { it.key } + ownLists.flatMap { l -> l.items.map { it.key } }).toSet(), watched, resetKey = "$selected|$appliedQuery|$filter")
             }
         }
     }

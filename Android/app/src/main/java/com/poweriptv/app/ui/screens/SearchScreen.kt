@@ -59,6 +59,9 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onOpenDetail: (Con
     val source = container.source ?: run { ErrorBox("Kein Zugang ausgewaehlt"); return }
     val context = LocalContext.current
     val favorites by container.favorites.favorites.collectAsState()
+    // Herz auf Postern: in den Favoriten ODER einer eigenen Liste (z.B. "Bud Spencer & Terence Hill")
+    val allLists by container.favorites.lists.collectAsState()
+    val listedKeys = androidx.compose.runtime.remember(allLists) { allLists.flatMap { l -> l.items.map { it.key } }.toSet() }
     // Langes Druecken: Menue (Favorit, Teilen)
     var actionsFor by remember { mutableStateOf<ContentItem?>(null) }
     actionsFor?.let { com.poweriptv.app.ui.components.ItemActionsDialog(container, it, onDismiss = { actionsFor = null }) }
@@ -152,7 +155,7 @@ fun SearchScreen(container: AppContainer, onBack: () -> Unit, onOpenDetail: (Con
                                             subtitle = listOfNotNull(item.year?.toString(), item.ratingValue?.let { "★ %.1f".format(it) }).joinToString("  "),
                                             watched = item.type == ContentType.MOVIE && container.source?.let { container.resume.isWatched(it.streamUrl(item)) } == true,
                                             progress = if (item.type == ContentType.MOVIE) container.source?.let { container.resume.progress(it.streamUrl(item)) } else null,
-                                            favorite = favorites.any { it.key == item.key },
+                                            favorite = item.key in listedKeys,
                                             onLongClick = { actionsFor = item },
                                             focusKey = "s_" + item.key,
                                         )

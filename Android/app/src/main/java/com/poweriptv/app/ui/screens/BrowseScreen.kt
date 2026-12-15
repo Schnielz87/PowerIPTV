@@ -115,6 +115,9 @@ fun BrowseScreen(
     val source = container.source ?: run { ErrorBox("Kein Zugang ausgewaehlt"); return }
     val context = LocalContext.current
     val favorites by container.favorites.favorites.collectAsState()
+    // Herz auf Postern: in den Favoriten ODER einer eigenen Liste (z.B. "Bud Spencer & Terence Hill")
+    val allLists by container.favorites.lists.collectAsState()
+    val listedKeys = androidx.compose.runtime.remember(allLists) { allLists.flatMap { l -> l.items.map { it.key } }.toSet() }
     // Langes Druecken: Menue (Favorit, Teilen)
     var actionsFor by remember { mutableStateOf<ContentItem?>(null) }
     actionsFor?.let { com.poweriptv.app.ui.components.ItemActionsDialog(container, it, onDismiss = { actionsFor = null }) }
@@ -432,7 +435,7 @@ fun BrowseScreen(
                                 }, subtitle = listOfNotNull(item.year?.toString(), item.ratingValue?.let { "★ %.1f".format(it) }).joinToString("  "),
                                     watched = item.type == ContentType.MOVIE && resumeVersion >= 0 && container.resume.isWatched(source.streamUrl(item)),
                                     progress = if (item.type == ContentType.MOVIE) container.resume.progress(source.streamUrl(item)) else null,
-                                    favorite = favorites.any { it.key == item.key },
+                                    favorite = item.key in listedKeys,
                                     onLongClick = { actionsFor = item },
                                     focusKey = "p_" + item.key,
                                 )
