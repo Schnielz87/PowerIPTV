@@ -216,11 +216,25 @@ class PlayerActivity : ComponentActivity() {
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean,
-            ): androidx.media3.exoplayer.audio.AudioSink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
-                .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(introFp))
-                .build()
+            ): androidx.media3.exoplayer.audio.AudioSink {
+                val sink = androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .setAudioProcessors(arrayOf(introFp))
+                    .build()
+                // Dolby-Ton (AC3/E-AC3) mit nur 1-2 Kanaelen NICHT unveraendert an Fernseher/HDMI weiterreichen, sondern
+                // selbst umwandeln: viele Fernseher bleiben bei Mono-AC3 stumm (z.B. "Zwei wie Pech und Schwefel" am
+                // Fire TV Stick, am Handy lief es). Bei Stereo klingt das gleich; echter 5.1-Ton geht weiter durch.
+                return object : androidx.media3.exoplayer.audio.ForwardingAudioSink(sink) {
+                    private fun lowChannelDolby(f: androidx.media3.common.Format) =
+                        (f.sampleMimeType == MimeTypes.AUDIO_AC3 || f.sampleMimeType == MimeTypes.AUDIO_E_AC3 ||
+                            f.sampleMimeType == MimeTypes.AUDIO_E_AC3_JOC) && f.channelCount in 1..2
+                    override fun supportsFormat(format: androidx.media3.common.Format) =
+                        if (lowChannelDolby(format)) false else super.supportsFormat(format)
+                    override fun getFormatSupport(format: androidx.media3.common.Format) =
+                        if (lowChannelDolby(format)) androidx.media3.exoplayer.audio.AudioSink.SINK_FORMAT_UNSUPPORTED else super.getFormatSupport(format)
+                }
+            }
         }.setEnableDecoderFallback(true)
             // FFmpeg-Erweiterung als Reserve: Formate, die das Geraet nicht selbst kann (AC3/DTS-Ton, MPEG-2-Bild),
             // spielt der Standard-Player damit trotzdem – statt in den langsameren VLC-Player zu wechseln
