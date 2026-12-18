@@ -1,0 +1,6 @@
+deploy/* text eol=lf
+*.cjs text eol=lf
+*.ts binary
+*.mp4 binary
+*.woff binary
+*.cmd -text whitespace=cr-at-eol

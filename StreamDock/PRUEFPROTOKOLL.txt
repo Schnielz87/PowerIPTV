@@ -1,26 +1,101 @@
-StreamDock 0.2.0 | 18.12.2026 | Linux-Container (Cloud-Sitzung) | Node.js v22.23.5 | FFmpeg vorhanden
+StreamDock 0.3.0 | 18.12.2026
+Linux-Testumgebung, Node.js v24.24.0, FFmpeg 7.1.6
+Lokaler Test mit temporären Daten. Es wurden keine Kunden- oder Anbieterkonten verwendet.
+
+1. Vollständige lokale Tests
+
 STREAMDOCK_ROUNDS=100 STREAMDOCK_MEDIA_TEST=1 node --test tests/*.test.cjs
 
-ok 1 M3U-Parser, Medienreferenzen und Netzgrenzen
-ok 2 Wiederholte Erzeugung von 1.000 eindeutigen Zugängen im Speicher
-ok 3 Verschlüsselte Speicherung, Neustart und Erkennung einer veränderten Testdatei
-ok 4 HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Medienabruf
-   FFmpeg dekodierte 12 Sekunden HLS-Video und Audio ohne Fehlermeldung.
-   Loopback: 1500 Segmentabrufe, 293.56 MB in 20.00 s, 117.4 Mbit/s, höchster RSS Server+Testclient 89 MiB.
-ok 5 VPN-Rollen mit simulierten Proxy-Headern, ohne echtes VPN
-ok 6 Migration v1 -> v2: verschlüsselte Sicherung angelegt, alte get.php-Links gültig, kein zweites Migrieren   (neu)
-ok 7 Auftragsschlüssel (Doppelklick, Wiederholung), zweite Charge ohne Überschreiben, 30 verschiedene
-     Benutzer/Passwörter/Links, Pakete A/B/C, Fremdpfad abgelehnt, getrennter M3U-Schlüssel, Entzug über Paket
-     wirkt auf alte Listen und Segmente, nur Link erneuern, Paket löschen, Seitenauswahl/Suche/Filter/Sortierung,
-     Admin-Passwortwechsel mit Abmeldung anderer Sitzungen                                                    (neu)
-ok 8 10.001 gespeicherte Zugänge: Suche+Seite 4 ms, Anlegen inkl. verschlüsseltem Schreiben 39 ms, Datei 2388 KiB (neu)
-tests 8 | pass 8 | fail 0
+✔ M3U-Parser, Medienreferenzen und Netzgrenzen (4.791534ms)
+✔ Wiederholte Erzeugung von 1.000 eindeutigen Zugängen im Speicher (37.314326ms)
+✔ Verschlüsselte Speicherung, Neustart und Erkennung einer veränderten Testdatei (3.28452ms)
+✔ HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Medienabruf (29610.058629ms)
+ℹ FFmpeg dekodierte 12 Sekunden HLS-Video und Audio ohne Fehlermeldung.
+ℹ Loopback: 1500 Segmentabrufe, 292.43 MB in 20.00 s, 117.0 Mbit/s, höchster erfasster RSS von Server und Testclient zusammen 86 MiB.
+✔ VPN-Rollen mit simulierten Proxy-Headern, ohne echtes VPN (12.874734ms)
+✔ Verwaltung erzeugt Ansichten und Dialoge für die drei Netzmodi, 15 Personen und die Bandbreitenplanung (79.148836ms)
+✔ Migration v1 → v2: Sicherung, alte Links gültig, getrennter Schlüssel (56.237987ms)
+✔ Auftragsschlüssel, Pakete, getrennter Schlüssel, Seitenauswahl und Passwortwechsel (2170.069634ms)
+10.001 Zugänge: Suche+Seite 5 ms, Anlegen inkl. verschlüsseltem Schreiben 47 ms, Datei 2388 KiB
+✔ 10.000 gespeicherte Zugänge: Änderung und Seitenabruf bleiben schnell (4131.573725ms)
+✔ Abgleich über die Benutzer-API, Bindung an Sitzung, Paketentzug und Erneuerung (609.476012ms)
+✔ Stündlicher Abruf erneuert nur bekannte Signaturen. Fehler und neue Sender ändern keine Rechte (3.949611ms)
+✔ Partnerkatalog und Xtream mit simuliertem Anbieter, ohne echte Geheimnisse (1.619681ms)
+✔ TOTP-Testvektor, Wiederholungssperre, Login, Wiederherstellung und Passwortwechsel (1751.469284ms)
+✔ Verschlüsselte Sicherung in separatem Verzeichnis mit Wiederherstellung und Admin-Notfall (1297.728155ms)
+✔ WireGuard ohne systemd-Gerätebindung startet nicht. Keine lokale Medienausgabe im VPN-Modus (227.788024ms)
+✔ Versiegelter Linux-Schlüssel, Sicherung und Wiederanlauf ohne Schlüsselkopie im Datenordner (408.959218ms)
+✔ Laufende TS-Ausgabe sperren, zweite Verbindung begrenzen, andere Person bleibt aktiv (256.816586ms)
+✔ Verschachtelte HLS-Liste, Audiospur, Initialsegment und Bytebereiche ohne Quellgeheimnisse (296.815914ms)
+✔ Guide mit Xtream und XMLTV beschränkt sich auf freigegebene Sender und wird aktualisiert (275.593322ms)
+✔ Geheimnisse erfordern nach Ablauf der Freigabe eine erneute Admin-Bestätigung (1019.3844ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29936.835999
 
-Browser-Durchlauf (Playwright/Chromium, headless, lokal): Einrichtung mit Startcode, Paket anlegen, 15 Zugänge
-in einem Vorgang, Abschlussdialog mit 15 Zeilen, Liste „15 Treffer“, Datenansicht mit QR, persönliche M3U mit
-2 Sendern abgerufen. Kein seitlicher Überlauf bei 360/390/412 px in Übersicht, Zugänge, Pakete, Server.
-Keine JavaScript-Fehler.
+2. Je 15 gleichzeitige Decoder, zwei unabhängige Durchläufe
 
-Simulierte Last über Loopback mit lokalen Testmedien. Keine Freigabe für Produktion.
-Weiter offen: Windows-Startdateien auf echtem PC, Android-Gerät, echte Player (M3U/Xtream), reales VPN bzw.
-Netzweg, externe Quellen, Server-Betrieb, Lasttest 1/5/10/15/20/25 mit externen Clients.
+node --test tests/concurrent.cjs
+✔ 15 unabhängige HLS-Player mit jeweils 12 Sekunden Bild und Ton (9152.848737ms)
+ℹ Vollständig dekodiert: 15/15. Nur Loopback und eigene Testsignale.
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9267.718412
+
+STREAMDOCK_PLAYER=ts node --test tests/concurrent.cjs
+✔ 15 unabhängige Xtream/TS-Player mit jeweils 12 Sekunden Bild und Ton (12921.638402ms)
+ℹ Vollständig dekodiert: 15/15. Nur Loopback und eigene Testsignale.
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13310.212998
+
+Die beiden eigenen 960×540-Testsignale werden abwechselnd auf 15 getrennte Zugänge verteilt.
+Die FFmpeg-Prozesse prüfen Bild und Ton mit -xerror über mindestens einen Schleifenwechsel.
+Der erste HLS-Test deckte einen Fehler der TS-Paketzähler am Übergang auf. Nach der Korrektur
+bestanden alle 15 Decoder. Die TS-Prüfung holt Login und Sender-ID über die Xtream-API.
+Eine fertige Client-App auf einem Endgerät wurde hier nicht ausgeführt.
+
+3. Lokale Verkehrsprofile
+
+node tests/load.cjs
+Rohwerte in tests/messung-2026-12-18.csv
+
+25 Kurzläufe, je drei Sekunden. 1, 5, 10, 15, 20 und 25 Clients bei 8 bzw. 12 Mbit/s.
+Jeweils derselbe Kanal und getrennte Kanäle. Ein zusätzlicher Lauf mit 25 Mbit/s.
+915 Manifeste und 915 Segmente, keine fehlgeschlagenen Abrufe und kein Abruf über eine Sekunde.
+15 verschiedene Kanäle mit je 12 Mbit/s ergaben 67,5 MB in drei Sekunden je Richtung.
+Das entspricht 180 Mbit/s. Das 95. Perzentil der Segmentzeit lag bei 104 ms.
+128 MiB erfasster RSS, 20,6 % eines CPU-Kerns im selben Prozess für Server und Testclients.
+
+Die simulierte Eingangsquelle liefert synthetische Nutzdaten aus dem Arbeitsspeicher.
+Ausgehend messen die Clients die empfangenen Nutzbytes über Loopback. Keine externen HTTPS-
+oder VPN-Verbindungen, keine tatsächliche Video-Dekodierung in dieser Messung. Die erste
+Antwort und die Segmentdauer sagen nichts über reale Pufferzeiten aus. Die entsprechenden
+Decoderprüfungen stehen in Abschnitt 2. Die CPU-Angabe bezieht sich auf einen Prozessorkern.
+Der Speicherwert ist eine Stichprobe nach jeder Runde, kein garantierter Höchstwert.
+
+4. Weiterer Prüfumfang
+
+JavaScript-Syntax einschließlich UI und Bash-Syntax beider Installationsskripte geprüft.
+systemd-analyze verify mit lokalem Node-Pfad und Ersatz-Unit für wg-quick ohne Netzbetrieb.
+Die UI-Prüfung führt Renderlogik mit vereinfachtem Dokumentmodell unter Node aus.
+Kein echter Browserlauf für diese Version. Chromium war in der Testumgebung nicht startbar.
+
+Offen bleiben insbesondere Windows-Start, Android, Hardware-Player, QR-Scan, reale
+Partnerquelle, Netcup-Installation, nftables auf dem Ziel, WireGuard und Tailscale im
+externen Netz, Reboot und Rollback sowie ein 60-Minuten-Test mit externen Geräten.

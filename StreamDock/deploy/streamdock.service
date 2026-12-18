@@ -1,0 +1,41 @@
+[Unit]
+Description=StreamDock private media service
+BindsTo=streamdock-media.socket
+After=streamdock-media.socket network-online.target
+Wants=network-online.target
+PartOf=streamdock-media.socket
+
+[Service]
+Type=simple
+User=streamdock
+Group=streamdock
+WorkingDirectory=/opt/streamdock/current
+Environment=STREAMDOCK_DATA=/var/lib/streamdock
+LoadCredential=server.key:/etc/streamdock/server.key
+ExecStart=/usr/bin/node server/index.cjs --wireguard
+Sockets=streamdock-media.socket
+StateDirectory=streamdock
+StateDirectoryMode=0700
+UMask=0077
+Restart=on-failure
+RestartSec=8
+TimeoutStopSec=15
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectClock=yes
+RestrictRealtime=yes
+LimitNOFILE=16384
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

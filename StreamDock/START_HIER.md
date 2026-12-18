@@ -1,46 +1,70 @@
-# StreamDock · Erste Schritte
+# StreamDock 0.3.0 auf dem PC starten
 
-**Dieses Paket ist eine lokale Testversion mit zwei eigenen Testkanälen.** Erst den PC testen. Dafür brauchst Du weder einen gemieteten Server noch einen Streaming-Account.
+Für den ersten Test brauchst Du nur Deinen Windows-PC. Zwei eigene Sender mit Bild und Ton sind dabei. Dafür musst Du weder einen Server mieten noch ein Abo verbinden.
 
-## An Opus übergeben
+## In fünf Schritten zum ersten Bild
 
-Lade die ZIP in einer Arbeitsumgebung mit Dateizugriff hoch. Falls sie ZIPs nicht öffnen kann, entpacke sie und öffne den Projektordner. Die Datei Masterprompt_StreamDock_Opus_5.5.md enthält den vollständigen Auftrag. Sende als erste Nachricht diesen Text.
+1. Entpacke die GitHub-ZIP vollständig. Öffne im entpackten Projekt den Ordner **StreamDock**. Falls eine ältere Installation läuft, beende sie zuerst mit Strg+C. Bewahre die alte Version und eine Kopie des bisherigen Datenordners getrennt auf.
+2. Installiere bei Bedarf [Node.js für Windows](https://nodejs.org/de/download). Empfohlen ist Version 24, mindestens Version 22. Du brauchst weder weitere npm-Pakete noch FFmpeg für die Wiedergabe.
+3. Öffne **01-Start-PC.cmd** per Doppelklick. Lass das Fenster offen. Die Verwaltung öffnet sich im Browser. Falls nötig, öffne [StreamDock auf diesem PC](http://127.0.0.1:8787/) von Hand. Der einmalige Startcode steht im Fenster und bis zur Einrichtung in `%LOCALAPPDATA%\StreamDock\start-code.txt`. Lege ein eigenes Admin-Passwort mit mindestens zwölf Zeichen fest.
+4. Wähle **Zugänge erstellen**, gib zunächst **1** ein und markiere **Nordlicht** und **Abendrot**. Klicke **Zugänge generieren**. In der Datenansicht kannst Du **M3U speichern** wählen. Öffne die gespeicherte Datei auf demselben PC mit Deinem IPTV-Player oder [VLC](https://www.videolan.org/vlc/). Das Dreieck im Bereich **Sender** zeigt nur die Vorschau. Die M3U-Datei prüft den tatsächlichen Stream.
+5. Lege einen zweiten Zugang mit nur einem Sender an. Sperre den ersten in **Zugänge → Zugang bearbeiten → Sperren**. Prüfe, dass der zweite Zugang weiterläuft und der erste keine neuen Daten erhält. Ein bereits gefüllter Videopuffer kann kurz weiterlaufen.
 
-> Öffne die beigefügten Projektdateien und lies Masterprompt_StreamDock_Opus_5.5.md vollständig. Führe diesen Arbeitsauftrag aus. Prüfe zuerst den vorhandenen Stand, erhalte meine bisherigen Entwicklungen und mache mit den offenen Schritten weiter. Kein Serverkauf und kein öffentliches Deployment.
+Zum Beenden im Serverfenster Strg+C drücken. Die Daten bleiben gespeichert. Öffne beim nächsten Mal dieselbe Startdatei. Bei einer bestehenden Installation liest StreamDock den bisherigen Datenordner. Starte nie zwei Instanzen mit demselben Datenordner.
 
-## Am Windows-PC starten
+## 15 Personen verwalten
 
-1. Im Explorer Rechtsklick auf das ZIP, dann **Alle extrahieren**. Öffne den entpackten Ordner StreamDock.
-2. Wenn noch kein Node.js vorhanden ist, installiere [Node.js 24 LTS](https://nodejs.org/de/download) für Windows. Die Anwendung benötigt mindestens Node.js 22. Du brauchst keine zusätzlichen npm-Pakete.
-3. Doppelklick auf **01-Start-PC.cmd**. Lass das Fenster offen. Falls der Browser nicht aufgeht, öffne [127.0.0.1:8787](http://127.0.0.1:8787/) auf demselben PC. Der erste Startcode steht im Fenster und bis zur Einrichtung in `%LOCALAPPDATA%\StreamDock\start-code.txt`.
-4. Lege ein eigenes Admin-Passwort mit mindestens zwölf Zeichen fest und speichere es in Deinem Passwortmanager. Diese Testversion hat keine Funktion zum Zurücksetzen des Passworts.
-5. Unter **Sender** siehst Du Nordlicht und Abendrot. Das Dreieck öffnet die lokale Videovorschau. Der kurze Ton markiert den Bild- und Tontest. Zum Hören die Stummschaltung aufheben.
-6. Unter **Zugänge erstellen** die Anzahl wählen, zum Beispiel 15. Den Namen kannst Du leer lassen, einen gemeinsamen Titel oder genau 15 Zeilen eingeben. Die beiden Testsender sind vorausgewählt. Klicke **Zugänge generieren**. Jeder Zugang erhält getrennte Daten.
-7. Öffne bei einem Zugang **Daten**. Klicke **M3U speichern** und öffne diese Datei auf demselben PC in einem IPTV-Player, zum Beispiel [VLC](https://www.videolan.org/vlc/). Alternativ in einem passenden Player die M3U-Adresse oder die drei Xtream-Felder verwenden. Falls der Player ein Ausgabeformat verlangt, für die beiden Testsignale HLS bzw. M3U8 wählen. Eine automatische Erkennung durch jeden Player ist noch nicht geprüft.
-8. Teste mit einem weiteren Zugang, ob Sperren oder Passwortwechsel des ersten Zugangs nur dessen Wiedergabe betrifft. Ein schon gefüllter Videopuffer kann kurz weiterlaufen. Bei schnellen Kanalwechseln zählt die Testversion Abrufe noch 18 Sekunden mit.
-9. Zum Stoppen ins Serverfenster klicken und Strg+C drücken. Die Daten bleiben gespeichert. Zum Wiederöffnen dieselbe Startdatei verwenden.
+1. Lege unter **Pakete** eine Sendergruppe an, etwa „Sport“. Wähle nur für diese Personen freigegebene Sender.
+2. Öffne **Zugänge erstellen**. Gib 15 ein. Du kannst einen gemeinsamen Titel oder genau 15 Anzeigenamen untereinander eintragen. Markiere das Paket und bei Bedarf einzelne zusätzliche Sender. Ein zusätzlich markierter Sender bleibt auch nach dem Entzug des Pakets verfügbar.
+3. Für einen reinen PC-Test bleibt das VPN-Feld leer. Für mehrere externe Geräte braucht jedes eine eigene VPN-Zuordnung, eine pro Zeile. Die Einrichtung des VPN ist ein eigener Schritt. Im WireGuard-Modus entspricht ein leeres Feld dem Gerät 10.78.0.2.
+4. Lege bei Bedarf Ablaufdatum und parallele Abrufe fest. Bei HLS zählt jede Kombination aus Zugang, Sender und Geräteadresse 18 Sekunden. Schnelles Umschalten kann bei Limit 1 kurz blockiert sein. Jede offene TS-Verbindung zählt einzeln.
+5. Wähle nach dem Erstellen je Person **Daten**. Dort stehen Benutzername, Xtream-Passwort, Serveradresse, eine eigene M3U-Adresse, QR-Code, Datei und einzelne Senderlinks bereit. Gib jeder Person ausschließlich ihre eigenen Daten. Auch QR-Code, Links und Zugangszettel sind geheim. Nach zehn Minuten verlangt die Verwaltung vor einem erneuten Abruf das Admin-Passwort.
 
-## Das eigene Handy verbinden
+Du kannst weitere Gruppen mit je bis zu 100 Zugängen anlegen. Es gibt keine feste Gesamtzahl an Konten. Die praktisch mögliche Anzahl gleichzeitiger Streams hängt von der Quelle, der Verbindung und dem Server ab. **Server → Bandbreite planen** zeigt eine Schätzung.
 
-Der PC bleibt bei diesem Test in Betrieb und darf nicht in den Energiesparmodus wechseln. Die PC-Adresse 127.0.0.1 verweist auf einem Handy immer auf das Handy selbst.
+**Dynamischer Link oder Datei?** Der persönliche Link liefert beim Neuladen die aktuelle Liste. Eine heruntergeladene Datei behält ihre alten Einträge. Gesperrte Sender liefern trotzdem keine neuen Daten. **Neuer Listenlink** ersetzt den M3U-Schlüssel. **Alles erneuern** ersetzt zusätzlich das Xtream-Passwort. Bei einer alten Installation aus Version 0.1 mit früher geteilten Links einmal **Alles erneuern** wählen.
 
-1. Zunächst den PC-Test abschließen und den lokalen Dienst stoppen. Installiere [Tailscale](https://tailscale.com/download) auf PC und Android-Handy und melde beide eigenen Geräte unter Deinem persönlichen Konto an. Nutze ein privates Netz und prüfe die Gerätenamen. Bei Aktivierung von HTTPS werden die DNS-Namen des Geräts und des privaten Netzes im öffentlichen Zertifikatsprotokoll sichtbar.
-2. Prüfe in PowerShell mit `tailscale serve status`, ob bereits ein Dienst auf HTTPS-Port 443 liegt. Vorhandene Dienste unangetastet lassen. Wenn der Port frei ist, **02-Start-VPN.cmd** öffnen. Dieser Start fragt vor der privaten Freigabe mit Tailscale Serve nach. Wenn Tailscale ausdrücklich um die Aktivierung von HTTPS oder MagicDNS bittet, den Vorgang in der eigenen Verwaltung prüfen. Kein Funnel aktivieren. Am Router keinen öffentlichen Streaming-Port öffnen.
-3. Die neue HTTPS-Adresse aus dem Fenster im Browser öffnen. Auf **Zugänge → Daten** gehen und die neue M3U-Adresse oder die Xtream-Felder verwenden. Lokale Listen vom ersten Test neu herunterladen. Ein QR-Code enthält das Geheimnis für den Zugang. Nicht öffentlich teilen.
-4. Zum Gegencheck am Handy WLAN ausschalten und nur Mobilfunk mit aktivem Tailscale verwenden. Für das eigene Tailscale-Konto das optionale VPN-Feld leer lassen. Teste zuerst die beiden eigenen Signale mit einem HLS-fähigen Player. Prüfe danach, dass ohne VPN kein neuer Abruf möglich ist. Anmeldung und Playerunterstützung auf echten Geräten sind noch zu testen.
-5. Für weitere Personen genügt ein M3U-Link allein nicht. Der Zugang muss im VPN separat freigegeben sein. Die persönliche Netzidentität kommt bei der Bearbeitung des jeweiligen Zugangs ins Feld **Tailscale-Konto**. Ohne Eintrag ist das Konto im VPN für die Serveridentität vorgesehen. Die Freigabe eines Geräts kann auch andere Dienste betreffen. Vor Freigabe an weitere Personen eigene Zugriffsregeln für den Server festlegen und testen.
-6. Zum Abschalten von StreamDock Strg+C drücken. Die Serve-Konfiguration kann bestehen bleiben. Kontrolliere `tailscale serve status`. Nur wenn dieser private HTTPS-Dienst von StreamDock eingerichtet wurde, kannst Du ihn mit `tailscale serve --bg --https=443 http://127.0.0.1:8787 off` abschalten. Kontrolliere den Status erneut. Keine globale Rücksetzung.
+## Am eigenen Android-Handy testen
 
-## Anbieter und echte Medien
+1. Schließe zuerst den PC-Test ab. Beende den lokalen Server. Installiere [Tailscale](https://tailscale.com/download) auf PC und Handy und melde beide unter Deinem eigenen Konto an. Der PC muss während der Wiedergabe eingeschaltet und wach bleiben.
+2. Prüfe in PowerShell mit `tailscale serve status`, ob Port 443 bereits genutzt wird. Vorhandene Dienste unangetastet lassen. Öffne **02-Start-VPN.cmd** und bestätige die private HTTPS-Freigabe, falls der Port frei ist. MagicDNS und HTTPS müssen im eigenen Netz verfügbar sein. Keine öffentliche Freigabe über Funnel oder Router. Bei HTTPS-Zertifikaten können die DNS-Namen des Geräts und des privaten Netzes öffentlich sichtbar werden.
+3. Verwende die neue HTTPS-Adresse aus dem Fenster. Öffne **Zugänge → Daten** erneut und lade die Liste für das Handy neu. Eine Adresse mit 127.0.0.1 funktioniert nur auf dem PC selbst. Für weitere Tailscale-Personen muss die eigene Konto-E-Mail im Feld **VPN-Zuordnung** stehen. Prüfe zusätzlich die Netzregeln. Andere Dienste auf dem PC sollen privat bleiben.
+4. Teste mit aktivem Tailscale über Mobilfunk. Starte danach bei ausgeschaltetem VPN einen neuen Abruf. Dieser muss scheitern. Die Anzeige „VPN-Modus“ allein bestätigt keine funktionierende Verbindung.
+5. Stoppe StreamDock mit Strg+C. Die Serve-Freigabe kann unabhängig davon bestehen bleiben. Prüfe `tailscale serve status`. Nur falls genau diese Route von StreamDock eingerichtet wurde, entferne sie mit `tailscale serve --bg --https=443 http://127.0.0.1:8787 off`. Prüfe den Status erneut.
 
-Die vier Anbieterprofile speichern eine Bezeichnung und führen zur offiziellen Seite. Trage dort kein Abo-Passwort ein. Diese Testversion stellt keine Pay-TV-Sender bereit. Voraussetzungen für weitere Sender sind eigene oder ausdrücklich freigegebene Quellen für den gewünschten Empfängerkreis. Unter **Quelle hinzufügen** kannst Du einen HTTPS-Einzelstream, eine M3U-Datei oder Adresse bzw. einen freigegebenen Xtream-Zugang mit get.php eintragen. Angaben für Xtream beziehen sich auf einen solchen IPTV-Dienst. Ein normales Streaming-Abo ist kein Xtream-Zugang.
+Für einen eigenen Linux-Server, den nötigen Anschluss und die getrennte WireGuard-Einrichtung siehe [Anleitung für den Server](deploy/README.md).
 
-Unterstützt werden öffentliche HTTPS-Quellen mit IPv4 auf Port 443 oder 8443, HLS ohne Verschlüsselung oder Schlüsselverweise und MPEG-TS. Das System entfernt keinen Kopierschutz. Bei einer Liste werden URLs geprüft und Einträge übernommen. Die tatsächliche Wiedergabe jedes Senders muss separat getestet werden. Keine Verwendung als öffentlicher Server. Keine echten fremden Zugangsdaten für einen Test verwenden.
+## Eigene Sender und freigegebene Anbieterquellen
 
-## Ablage und technische Prüfung
+Die Profile DAZN, RTL+, Sky Go und Netflix dienen zur Zuordnung und öffnen die offizielle Seite. Ein Profil allein enthält keine Sender. Für eine Weiterverteilung fehlt im Projekt ein freigegebener Anbieterzugang. Trage dort keine privaten Abo-Passwörter ein.
 
-Die Daten und der lokale Schlüssel liegen im Windows-Benutzerprofil unter `%LOCALAPPDATA%\StreamDock`, bei Linux unter `~/.streamdock`. Die Umgebungsvariable `STREAMDOCK_DATA` kann das Verzeichnis abweichend festlegen. Diese privaten Ordner niemals an Opus mitgeben. Die Sicherung muss Daten und passenden Schlüssel enthalten, getrennt geschützt. Ohne Schlüssel sind die gespeicherten Werte nicht wieder lesbar. Vor einem Umzug beide sicher sichern und eine Kopie testen.
+* **Anbieter → Katalog verbinden** übernimmt eine freigegebene M3U-Adresse, eine Xtream-Quelle mit get.php oder einen Partnerkatalog. Vergib einen Namen, rufe die Vorschau ab und bestätige sie innerhalb von fünf Minuten.
+* Der stündliche Abruf erneuert bestimmte signierte Links und passende Programmdaten bekannter Sender. Geänderte oder neue Sender musst Du selbst prüfen und zuweisen. Beim bestätigten Entfernen verliert auch eine gespeicherte Datei den Zugriff. Bei einem Fehler bleibt die vorherige Liste bestehen. Bereits abgelaufene Quelllinks können dennoch ausfallen.
+* **Sender → Quelle hinzufügen** übernimmt Einzelstreams, Dateien und einmalige Importe. Bei einem einmaligen Listenimport können ungültige Zeilen übersprungen werden. Prüfe nach dem Import die tatsächliche Wiedergabe.
+* Verwende öffentliche IPv4-Quellen über HTTPS auf Port 443 oder 8443. Unterstützt sind unverschlüsseltes HLS und MPEG-TS. Das System entfernt keinen Kopierschutz. Bei reinen HLS-Sendern möglichst M3U8 wählen. Eine TS-Anfrage an eine externe HLS-Quelle wird auf HLS umgeleitet. Die beiden Testsignale liefern beide Formate.
+* Wenn die Quelle ein Programm liefert, können Xtream-Player den Programmführer und XMLTV abrufen. Das [Katalogformat](deploy/README.md#partnerkatalog) beschreibt die Voraussetzungen.
 
-Im Projektordner startet `node server/index.cjs` den lokalen Dienst. `node --test tests/local.test.cjs` führt eine lokale Prüfung mit eigenen temporären Daten auf 127.0.0.1:18787 durch. Testdaten werden danach entfernt. Die ausführliche Übergabe benennt die Grenzen dieses Tests. Die in der Software gebündelten Drittanbieter-Lizenzen stehen im Ordner licenses. Die Videos enthalten eigens erzeugte Testsignale.
+## Passwort, zweiter Faktor und Sicherung
 
-**Stand der Testversion** · Windows-Start, Handy, VPN und Betrieb auf Netcup sind vorbereitet bzw. beschrieben und noch nicht auf diesen Geräten erprobt. Das Paket enthält keinen gemieteten Server, keine aktiven VPN-Freigaben, keine echten Passwörter und keine vorinstallierten Streaming-Abonnements.
+Unter **Server → Zweiten Faktor einrichten** kannst Du eine Authenticator-App verbinden. Bewahre den einmaligen Wiederherstellungscode getrennt auf. Zusammen mit dem Admin-Passwort ersetzt er beim nächsten Login den App-Code und deaktiviert den verlorenen Faktor. Richte ihn anschließend neu ein.
+
+**03-Sicherung.cmd** legt nach der Einrichtung eine verschlüsselte Sicherung im Ordner `%USERPROFILE%\StreamDock-Backups` an und prüft sie. Verwende ein eigenes Passwort mit mindestens 16 Zeichen. Die Sicherung enthält den Schlüssel und alle Zugänge. Kopiere sie auf einen sicheren zweiten Datenträger. Ein vergessenes Sicherungspasswort lässt sich nicht zurücksetzen.
+
+Für eine Wiederherstellungsprobe öffne PowerShell im Projektordner **StreamDock**. Setze den tatsächlichen Dateinamen ein und verwende einen neuen Zielordner. Das Passwort gibst Du erst auf Nachfrage ein.
+
+```powershell
+$Archiv = "$env:USERPROFILE\StreamDock-Backups\DEINE-DATEI.sdb"
+node server/maintenance.cjs verify "$Archiv"
+node server/maintenance.cjs restore "$Archiv" "$env:LOCALAPPDATA\StreamDock-Probe"
+```
+
+Bei vergessenem Admin-Passwort verwende statt `restore` den Befehl `recover-admin` mit einem neuen, noch ungenutzten Ordner. Damit bekommst Du einen neuen Startcode für die wiederhergestellte Kopie. Bestehende Konten und Freigaben bleiben darin enthalten. Für die Probe erst die reguläre Instanz stoppen, dann im selben PowerShell-Fenster starten.
+
+```powershell
+$env:STREAMDOCK_DATA = "$env:LOCALAPPDATA\StreamDock-Probe"
+node server/index.cjs --open
+```
+
+Nach der Probe mit Strg+C beenden und dieses PowerShell-Fenster schließen. Die normale Startdatei verwendet wieder den ursprünglichen Datenbestand. Unter Windows liegen Schlüssel und verschlüsselte Daten standardmäßig gemeinsam im Benutzerprofil. Wer beides kopieren kann, kann die Daten lesen. Schütze das Windows-Konto und gib den Datenordner niemals weiter.
+
+[Projektstand](PROJEKTSTAND.md) · [Prüfprotokoll](PRUEFPROTOKOLL.txt) · [Lizenzen](licenses/)

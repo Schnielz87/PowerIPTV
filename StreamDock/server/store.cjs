@@ -24,10 +24,11 @@ function migrate(value){
     value.packages??=[];value.nextPkg??=1;value.jobs??={};value.v=2;
   }
 }
-function createStore(dir){
+function createStore(dir,keyFile){
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
-  const file=path.join(dir,'streamdock.dat'),secret=path.join(dir,'server.key'),setup=path.join(dir,'start-code.txt');
+  const file=path.join(dir,'streamdock.dat'),secret=keyFile||path.join(dir,'server.key'),setup=path.join(dir,'start-code.txt');
   if(!fs.existsSync(secret)){
+    if(keyFile)throw Error('Externer Schlüssel fehlt. Den bisherigen Schlüssel wiederherstellen.');
     if(fs.existsSync(file))throw Error('server.key fehlt. Nicht neu anlegen, sondern den Schlüssel aus der Sicherung laden.');
     fs.writeFileSync(secret,crypto.randomBytes(32),{mode:0o600,flag:'wx'});
   }

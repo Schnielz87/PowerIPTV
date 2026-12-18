@@ -11,3 +11,8 @@ data/
 backups/
 *.tmp
 *.zip
+*.sdb
+*.conf
+*.bak
+*.dat.*
+Zugang-*.txt

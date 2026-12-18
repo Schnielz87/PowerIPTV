@@ -1,0 +1,20 @@
+[Unit]
+Description=StreamDock private media interface
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target
+Conflicts=shutdown.target
+Before=shutdown.target
+Requires=wg-quick@sdwg0.service
+After=wg-quick@sdwg0.service
+PartOf=wg-quick@sdwg0.service
+
+[Socket]
+ListenStream=10.78.0.1:8788
+BindToDevice=sdwg0
+FileDescriptorName=streamdock-media
+Service=streamdock.service
+Accept=no
+
+[Install]
+WantedBy=multi-user.target

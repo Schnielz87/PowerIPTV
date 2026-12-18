@@ -3,6 +3,7 @@ const dns = require('node:dns').promises;
 const net = require('node:net');
 const https = require('node:https');
 const {randomBytes} = require('node:crypto');
+const {schedule}=require('./guide.cjs');
 
 function fail(message,code=400) {throw Object.assign(new Error(message), {codeHTTP:code});}
 function clean(s,n=100){
@@ -32,11 +33,16 @@ async function resolvePublic(host) {
   return results[0];
 }
 // Validate every hop. Connect to the checked IPv4 only, retaining the TLS host name.
-async function openURL(value, {signal,range,acceptRedirect=true}={},depth=0){
+async function openURL(value, {signal,range,acceptRedirect=true,bearer}={},depth=0){
   const url = new URL(external(value));
   let ip;
   try{ip=await resolvePublic(url.hostname);}catch(e){if(e.codeHTTP)throw e;fail('Die Quelle ist über IPv4 nicht erreichbar.',502);}
   const headers={'User-Agent':'StreamDock/1.0','Accept-Encoding':'identity'};
+  if(bearer){
+    if(typeof bearer!=='string'||!/^[\x21-\x7e]{1,2048}$/.test(bearer))fail('Ungültiger API-Schlüssel.');
+    headers.Authorization='Bearer '+bearer;
+    acceptRedirect=false;
+  }
   if(range&&/^bytes=\d+-\d*$/.test(range))headers.Range=range;
   const source=await new Promise((ok,bad)=>{
     const req=https.request({hostname:url.hostname, port:url.port||443,path:url.pathname+url.search,
@@ -64,12 +70,14 @@ async function readText(url,max=1024*1024,options={}){
   return {text:Buffer.concat(chunks).toString('utf8').replace(/^\uFEFF/,'').trim(),final};
 }
 function parseList(text,base,group='Eigene Sender'){
-  const entries=[], seen=new Set();let title='',cat='',invalid=0;
+  const entries=[], seen=new Set();let title='',cat='',tvg='',invalid=0;
   if(!/^#EXTM3U\b/i.test(text)||/^#EXT-X-/mi.test(text))fail('Hier wird eine Senderliste erwartet. Für einen HLS-Sender bitte „Einzelstream“ wählen.');
   for(let row of text.split(/\r?\n/)){
     row=row.trim();if(!row)continue;
     if(/^#EXTINF:/i.test(row)){
-      title=clean(row.slice(row.indexOf(',')+1));
+      const meta=row.match(/^#EXTINF:((?:[^",]|"[^"]*")*),(.*)$/i);
+      title=clean(meta?.[2]||'');
+      tvg=clean(row.match(/\btvg-id="([^"]*)"/i)?.[1],150);
       cat=clean(row.match(/\bgroup-title="([^"]*)"/i)?.[1],60);continue;
     }
     if(row.startsWith('#'))continue;
@@ -78,16 +86,17 @@ function parseList(text,base,group='Eigene Sender'){
       if(!seen.has(url)){
         const path=new URL(url).pathname;
         if(/\.(?:mpd|mkv|avi|mp4|mp3|mov|flv|m4a|webm)$/i.test(path))invalid++;
-        else {seen.add(url); entries.push({name:title||'Sender '+(entries.length+1),group:cat||group,url,format:/\.ts$/i.test(path)?'ts':'hls'});}
+        else {seen.add(url); entries.push({name:title||'Sender '+(entries.length+1),group:cat||group,url,tvg,format:/\.ts$/i.test(path)?'ts':'hls'});}
       }else invalid++;
     }catch{invalid++;}
     if(entries.length>2000)fail('Maximal 2.000 Sender pro Installation. Bitte die Liste verkleinern.');
-    title='';cat='';
+    title='';cat='';tvg='';
   }
   if(!entries.length)fail('Keine geeigneten HTTPS-Sender gefunden. Unterstützt werden klares HLS und MPEG-TS.');
   return {entries,invalid};
 }
 function rewriteHls(text,base,wrap){
+  text=text.split(/\r?\n/).map(x=>x.trim()).join('\n');
   if(!/^#EXTM3U\b/.test(text)||!/^#EXT-X-(?:STREAM-INF|TARGETDURATION|I-FRAME-STREAM-INF):/m.test(text))fail('Die Quelle liefert keine HLS-Wiedergabeliste.',422);
   if(/^#EXT-X-(?:SESSION-KEY|KEY|DEFINE|CONTENT-STEERING|SESSION-DATA):/mi.test(text))fail('Nur unverschlüsselte HLS-Streams ohne Schlüssel, DRM oder Variablen werden unterstützt.',422);
   let next='segment';
@@ -109,7 +118,7 @@ function rewriteHls(text,base,wrap){
     return s;
   }).join('\n')+'\n';
 }
-async function importInput(data){
+async function importInput(data,read=readText){
   const {mode}=data,group=clean(data.group,60)||'Eigene Sender';
   if(mode==='single'){
     const url=external(data.url);
@@ -128,7 +137,7 @@ async function importInput(data){
     return {entries:[{name,group,url,format}],invalid:0};
   }
   if(mode==='file')return parseList(String(data.text||'').trim(),undefined,group);
-  if(!['url','xtream'].includes(mode))fail('Unbekannter Import.');
+  if(!['url','xtream','partner'].includes(mode))fail('Unbekannter Import.');
   let url=external(data.url);
   if(mode==='xtream'){
     const u=new URL(url);
@@ -136,23 +145,46 @@ async function importInput(data){
     u.pathname=u.pathname.replace(/\/$/,'')+'/get.php';
     u.search=new URLSearchParams({username:data.username,password:data.secret,type:'m3u_plus',output:'m3u8'}).toString();url=u.href;
   }
-  const {text,final}=await readText(url,3*1024*1024,{acceptRedirect:mode!=='xtream'});
+  const {text,final}=await read(url,3*1024*1024,{acceptRedirect:mode==='url',bearer:mode==='partner'?data.secret:undefined});
+  if(mode==='partner'&&text.startsWith('{')){
+    let rows;
+    try{rows=JSON.parse(text).channels;}catch{fail('Ungültiger Partnerkatalog.');}
+    if(!Array.isArray(rows)||!rows.length||rows.length>2000)fail('Der Katalog muss 1 bis 2.000 Sender enthalten.');
+    const entries=rows.map(c=>{
+      if(!c||!clean(c.id)||!clean(c.name)||!['hls','ts'].includes(c.format)||typeof c.url!=='string'||c.drm)
+        fail('Ungültiger oder geschützter Kanal im Partnerkatalog.');
+      const programs=schedule(c.programs,clean,fail);
+      return {tvg:clean(c.id,150),name:clean(c.name),group:clean(c.group,60)||group,url:external(c.url,final),format:c.format,...(programs?{programs}:{})};
+    });
+    return {entries,invalid:0};
+  }
   return parseList(text,final,group);
 }
 // The client receives only opaque, short-lived media references. No arbitrary URL proxy.
 function mediaCache(){
-  const items=new Map();
+  const items=new Map(),index=new Map();
+  const drop=(id)=>{const entry=items.get(id);if(entry)index.delete(entry.key);items.delete(id);};
   return {
     add(channel,url,kind,ttl=1800000){
-      const id=randomBytes(18).toString('base64url');
-      if(items.size>=24000)items.delete(items.keys().next().value);
-      items.set(id,{channel,url,kind,until:Date.now()+ttl});return id;
+      const key=channel+'\n'+kind+'\n'+url,prev=index.get(key),old=items.get(prev);
+      if(old&&old.until>Date.now()){
+        old.until=Date.now()+ttl;items.delete(prev);items.set(prev,old);return prev;
+      }
+      if(old)drop(prev);
+      // Some players reject opaque HLS paths without a recognized extension.
+      // Keep just the allowlisted suffix, never a source filename or query.
+      const suffix=kind==='playlist'?'.m3u8':(new URL(url).pathname.match(/\.(?:ts|m4s|mp4|aac|m4a|vtt|mp3)$/i)?.[0]||'.ts').toLowerCase();
+      const id=randomBytes(18).toString('base64url')+suffix;
+      if(items.size>=24000)drop(items.keys().next().value);
+      items.set(id,{channel,url,kind,until:Date.now()+ttl,key});index.set(key,id);return id;
     },
     get(channel,id){
       const x=items.get(id);if(!x||channel!==x.channel||x.until<Date.now())fail('Der Stream muss neu geöffnet werden.',410);
+      if(x.kind==='playlist')x.until=Date.now()+1800000;
       return x;
     },
-    prune(){for(const [id,x] of items)if(x.until<Date.now())items.delete(id);}
+    prune(){for(const [id,x] of items)if(x.until<Date.now())drop(id);},
+    invalidate(channels){for(const [id,x] of items)if(channels.has(x.channel))drop(id);}
   };
 }
 module.exports={openURL,readText,rewriteHls,importInput,mediaCache,clean,fail,parseList,external,validAddr};

@@ -1,0 +1,14 @@
+# Only sdwg0. Do not flush other tables. Keep SSH and other interfaces intact.
+table inet streamdock {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "sdwg0" ip saddr 10.78.0.2-10.78.0.254 ip daddr 10.78.0.1 tcp dport 8788 accept
+    iifname "sdwg0" drop
+    iifname != "sdwg0" ip daddr 10.78.0.1 tcp dport 8788 drop
+  }
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+    iifname "sdwg0" drop
+    oifname "sdwg0" drop
+  }
+}
