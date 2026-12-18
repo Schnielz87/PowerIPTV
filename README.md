@@ -132,3 +132,9 @@ Kotlin · Jetpack Compose (Material 3) · Media3 ExoPlayer · OkHttp · kotlinx.
 WireGuard Tunnel-Library (`com.wireguard.android:tunnel`)
 
 > Hinweis: Die App enthaelt keine Inhalte. Nutze nur IPTV-Dienste, fuer die du die Rechte besitzt.
+
+## StreamDock (eigenes Projekt)
+
+Im Ordner `StreamDock/` liegt die private IPTV-Verwaltung StreamDock (Node.js, eigener Server). Sie ist von den
+PowerIPTV-Apps getrennt; die Apps sollen später als Clients dienen. Einstieg: `StreamDock/START_HIER.md`,
+Stand: `StreamDock/PROJEKTSTAND.md`. Änderungen nur in `StreamDock/` lösen keinen App-Build aus.

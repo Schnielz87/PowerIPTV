@@ -3,6 +3,9 @@ name: APK + Windows + Samsung TV + iOS bauen & veroeffentlichen
 on:
   push:
     branches: ["**"]
+    # StreamDock ist ein eigenes Projekt im selben Repo: Aenderungen nur dort bauen/veroeffentlichen keine App-Version.
+    paths-ignore:
+      - "StreamDock/**"
   workflow_dispatch:
 
 permissions:
