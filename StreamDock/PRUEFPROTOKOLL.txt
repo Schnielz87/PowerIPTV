@@ -1,0 +1,26 @@
+StreamDock 0.2.0 | 18.12.2026 | Linux-Container (Cloud-Sitzung) | Node.js v22.23.5 | FFmpeg vorhanden
+STREAMDOCK_ROUNDS=100 STREAMDOCK_MEDIA_TEST=1 node --test tests/*.test.cjs
+
+ok 1 M3U-Parser, Medienreferenzen und Netzgrenzen
+ok 2 Wiederholte Erzeugung von 1.000 eindeutigen Zugängen im Speicher
+ok 3 Verschlüsselte Speicherung, Neustart und Erkennung einer veränderten Testdatei
+ok 4 HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Medienabruf
+   FFmpeg dekodierte 12 Sekunden HLS-Video und Audio ohne Fehlermeldung.
+   Loopback: 1500 Segmentabrufe, 293.56 MB in 20.00 s, 117.4 Mbit/s, höchster RSS Server+Testclient 89 MiB.
+ok 5 VPN-Rollen mit simulierten Proxy-Headern, ohne echtes VPN
+ok 6 Migration v1 -> v2: verschlüsselte Sicherung angelegt, alte get.php-Links gültig, kein zweites Migrieren   (neu)
+ok 7 Auftragsschlüssel (Doppelklick, Wiederholung), zweite Charge ohne Überschreiben, 30 verschiedene
+     Benutzer/Passwörter/Links, Pakete A/B/C, Fremdpfad abgelehnt, getrennter M3U-Schlüssel, Entzug über Paket
+     wirkt auf alte Listen und Segmente, nur Link erneuern, Paket löschen, Seitenauswahl/Suche/Filter/Sortierung,
+     Admin-Passwortwechsel mit Abmeldung anderer Sitzungen                                                    (neu)
+ok 8 10.001 gespeicherte Zugänge: Suche+Seite 4 ms, Anlegen inkl. verschlüsseltem Schreiben 39 ms, Datei 2388 KiB (neu)
+tests 8 | pass 8 | fail 0
+
+Browser-Durchlauf (Playwright/Chromium, headless, lokal): Einrichtung mit Startcode, Paket anlegen, 15 Zugänge
+in einem Vorgang, Abschlussdialog mit 15 Zeilen, Liste „15 Treffer“, Datenansicht mit QR, persönliche M3U mit
+2 Sendern abgerufen. Kein seitlicher Überlauf bei 360/390/412 px in Übersicht, Zugänge, Pakete, Server.
+Keine JavaScript-Fehler.
+
+Simulierte Last über Loopback mit lokalen Testmedien. Keine Freigabe für Produktion.
+Weiter offen: Windows-Startdateien auf echtem PC, Android-Gerät, echte Player (M3U/Xtream), reales VPN bzw.
+Netzweg, externe Quellen, Server-Betrieb, Lasttest 1/5/10/15/20/25 mit externen Clients.
