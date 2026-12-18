@@ -1,0 +1,21 @@
+StreamDock 0.1.0 | 18.12.2026 | Linux | Node.js v24.24.0
+STREAMDOCK_ROUNDS=100 STREAMDOCK_MEDIA_TEST=1 node --test tests/local.test.cjs
+
+✔ M3U-Parser, Medienreferenzen und Netzgrenzen (5.269814ms)
+✔ Wiederholte Erzeugung von 1.000 eindeutigen Zugängen im Speicher (20.371601ms)
+✔ Verschlüsselte Speicherung, Neustart und Erkennung einer veränderten Testdatei (4.366279ms)
+✔ HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Medienabruf (29610.28815ms)
+ℹ FFmpeg dekodierte 12 Sekunden HLS-Video und Audio ohne Fehlermeldung.
+ℹ Loopback: 1500 Segmentabrufe, 292.43 MB in 20.00 s, 117.0 Mbit/s, höchster erfasster RSS von Server und Testclient zusammen 95 MiB.
+✔ VPN-Rollen mit simulierten Proxy-Headern, ohne echtes VPN (15.904783ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 29831.119898
+
+Simulierte Last über Loopback mit lokalen Testmedien. Keine Freigabe für Produktion.
+Offen bleiben insbesondere Sichtprüfung, Windows, reale VPN-Verbindung, Android, externe Quellen und Netcup.

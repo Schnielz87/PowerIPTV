@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+*.key
+*.dat
+*.log
+start-code.txt
+*.m3u
+*.m3u8
+data/
+backups/
+*.tmp
+*.zip
