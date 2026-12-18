@@ -1,8 +1,8 @@
 {
   "name":"streamdock-local",
-  "version":"0.1.0",
+  "version":"0.2.0",
   "private":true,
   "description":"Privater StreamDock-Testserver für freigegebene Quellen",
   "engines":{"node":">=22"},
-  "scripts":{"start":"node server/index.cjs","test":"node --test tests/local.test.cjs"}
+  "scripts":{"start":"node server/index.cjs","test":"node --test tests/"}
 }

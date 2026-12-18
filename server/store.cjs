@@ -15,6 +15,15 @@ async function derive(pw,salt){
   const key=await scrypt(pw,salt,32,{N:65536,r:8,p:1,maxmem:96*1024*1024});
   return key.toString('hex');
 }
+const VERSION=2;
+// v1 -> v2: getrennter M3U-Schlüssel (alte Links bleiben gültig, weil key = bisheriges Passwort),
+// Pakete und Auftragsschlüssel gegen doppelte Erstellung.
+function migrate(value){
+  if(value.v===1){
+    for(const d of value.devices){d.key??=d.pass;d.pkgs??=[];}
+    value.packages??=[];value.nextPkg??=1;value.jobs??={};value.v=2;
+  }
+}
 function createStore(dir){
   fs.mkdirSync(dir,{recursive:true,mode:0o700});
   const file=path.join(dir,'streamdock.dat'),secret=path.join(dir,'server.key'),setup=path.join(dir,'start-code.txt');
@@ -24,15 +33,23 @@ function createStore(dir){
   }
   const key=fs.readFileSync(secret);
   if(key.length!==32)throw Error('Schlüsseldatei beschädigt.');
-  let value;
+  let value,migrated=false,byUser=new Map();
+  const index=()=>{byUser=new Map(value.devices.map(d=>[d.user,d]));};
   if(fs.existsSync(file)){
     const bytes=fs.readFileSync(file);
     const dec=crypto.createDecipheriv('aes-256-gcm',key,bytes.subarray(0,12));
     dec.setAuthTag(bytes.subarray(12,28));
     value=JSON.parse(Buffer.concat([dec.update(bytes.subarray(28)),dec.final()]));
-    if(value.v!==1)throw Error('Andere Datenversion.');
+    if(value.v>VERSION||!(value.v>=1))throw Error('Diese Daten stammen von einer neueren StreamDock-Version. Bitte die passende Version starten.');
+    if(value.v<VERSION){
+      // Vor jeder Strukturänderung eine wiederherstellbare, weiterhin verschlüsselte Kopie anlegen.
+      const backups=path.join(dir,'backups');fs.mkdirSync(backups,{recursive:true,mode:0o700});
+      fs.copyFileSync(file,path.join(backups,'streamdock.v'+value.v+'.'+new Date().toISOString().replace(/[:.]/g,'-')+'.dat'),fs.constants.COPYFILE_EXCL);
+      migrate(value);
+      migrated=true;
+    }
   }else{
-    value={v:1,admin:null,next:3,devices:[],accounts:{},channels:[
+    value={v:VERSION,admin:null,next:3,nextPkg:1,devices:[],packages:[],jobs:{},accounts:{},channels:[
       {id:1,name:'Nordlicht',group:'Testsignale',provider:'demo',format:'demo'},
       {id:2,name:'Abendrot',group:'Testsignale',provider:'demo',format:'demo'}
     ]};
@@ -47,10 +64,12 @@ function createStore(dir){
     const tmp=file+'.'+token(8);
     fs.writeFileSync(tmp,Buffer.concat([iv,enc.getAuthTag(),blob]),{mode:0o600,flag:'wx',flush:true});
     fs.renameSync(tmp,file);
-    value=copy;
+    value=copy;index();
     return out;
   }
-  return {change,get data(){return value;},get code(){return !value.admin&&fs.existsSync(setup)?fs.readFileSync(setup,'utf8').trim():'';},
+  index();
+  if(migrated)change(()=>{});
+  return {change,get data(){return value;},user:name=>byUser.get(name),get code(){return !value.admin&&fs.existsSync(setup)?fs.readFileSync(setup,'utf8').trim():'';},
     complete(){fs.rmSync(setup,{force:true});}};
 }
-module.exports={token,same,derive,createStore};
+module.exports={token,same,derive,createStore,VERSION,migrate};

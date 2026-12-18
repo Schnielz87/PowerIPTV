@@ -9,10 +9,17 @@ const providers=new Set(['dazn','rtl','sky','netflix','custom']);
 function number(input,min,max){
   const n=Number(input);if(!Number.isInteger(n)||n<min||n>max)fail('Zahl außerhalb des Bereichs '+min+' bis '+max+'.');return n;
 }
-function channelSelection(ids,data){
-  if(!Array.isArray(ids)||!ids.length)fail('Bitte mindestens einen Sender wählen.');
+function channelSelection(ids,data,allowEmpty=false){
+  if(ids===undefined&&allowEmpty)ids=[];
+  if(!Array.isArray(ids)||(!ids.length&&!allowEmpty))fail('Bitte mindestens einen Sender wählen.');
   const valid=new Set(data.channels.map(c=>c.id));
   if(!ids.every(x=>valid.has(x)))fail('Die Senderliste hat sich geändert. Bitte neu laden.');
+  return [...new Set(ids)];
+}
+function packageSelection(ids,data){
+  if(ids===undefined)return [];
+  const valid=new Set((data.packages||[]).map(p=>p.id));
+  if(!Array.isArray(ids)||!ids.every(x=>valid.has(x)))fail('Die Paketliste hat sich geändert. Bitte neu laden.');
   return [...new Set(ids)];
 }
 function settings(b,data){
@@ -20,7 +27,9 @@ function settings(b,data){
   if(vpn&&!/^[^@\s,]{1,125}@[^@\s,]{1,125}$/.test(vpn))fail('VPN-Konto als E-Mail-Adresse angeben.');
   const until=Number(b.until||0);
   if(!Number.isSafeInteger(until)||until<0||until>8640000000000000)fail('Ablaufdatum ungültig.');
-  return {ids:channelSelection(b.ids,data),vpn,until,limit:number(b.limit??2,1,25)};
+  const ids=channelSelection(b.ids,data,true),pkgs=packageSelection(b.pkgs,data);
+  if(!ids.length&&!pkgs.length)fail('Bitte mindestens ein Paket oder einen Sender wählen.');
+  return {ids,pkgs,vpn,until,limit:number(b.limit??2,1,25)};
 }
 function createDevices(data,b){
   const opts=settings(b,data),amount=number(b.amount??1,1,100);
@@ -35,10 +44,43 @@ function createDevices(data,b){
     do{user='sd'+crypto.randomBytes(6).toString('hex');}while(users.has(user));users.add(user);
     const name=names.length>1?names[i]:(names[0]||'Zugang')+(amount===1&&names[0]?'':' '+String(data.devices.length+1).padStart(2,'0'));
     const id=token(12);newIds.push(id);
-    data.devices.push({...opts,id,user,pass:token(18),name,enabled:true,created:Math.floor(Date.now()/1000)});
+    // pass = Xtream-Passwort (144 Bit), key = getrennter Schlüssel für die M3U-Adresse (144 Bit).
+    data.devices.push({...opts,id,user,pass:token(18),key:token(18),name,enabled:true,created:Math.floor(Date.now()/1000)});
   }
   return newIds;
 }
+const JOB=/^[A-Za-z0-9_-]{16,64}$/;
+// Ein Auftragsschlüssel je geöffnetem Dialog: Doppelklick oder Wiederholung nach Verbindungsabbruch
+// liefert dasselbe Ergebnis, statt eine zweite Charge anzulegen. Die Charge wird atomar geschrieben.
+function createJob(data,b){
+  if(b.job!==undefined&&!JOB.test(String(b.job)))fail('Auftragsschlüssel ungültig.');
+  data.jobs??={};
+  if(b.job&&data.jobs[b.job])return {ids:data.jobs[b.job].ids,repeated:true};
+  const ids=createDevices(data,b);
+  if(b.job){
+    data.jobs[b.job]={ids,at:Date.now()};
+    const keys=Object.keys(data.jobs);
+    for(const k of keys)if(data.jobs[k].at<Date.now()-7*86400000)delete data.jobs[k];
+    for(const k of Object.keys(data.jobs).slice(0,-500))delete data.jobs[k];
+  }
+  return {ids,repeated:false};
+}
+function listDevices(store,live,b){
+  const q=String(b.q||'').trim().toLowerCase().slice(0,100),filter=String(b.filter||''),sort=String(b.sort||'new');
+  const size=number(b.size??50,1,100),page=number(b.page??0,0,1e6);
+  let items=store.data.devices.map(d=>({d,s:live.devices(d)}));
+  if(q)items=items.filter(({d})=>(d.name+' '+d.user).toLowerCase().includes(q));
+  if(filter==='active')items=items.filter(x=>x.s.active);
+  else if(filter==='playing')items=items.filter(x=>x.s.playing.length);
+  else if(filter==='inactive')items=items.filter(x=>!x.s.active);
+  else if(filter.startsWith('pkg:'))items=items.filter(({d})=>(d.pkgs||[]).includes(Number(filter.slice(4))));
+  if(sort==='name')items.sort((a,b)=>a.d.name.localeCompare(b.d.name,'de'));
+  else if(sort==='old')items=items.slice();
+  else if(sort==='until')items.sort((a,b)=>(a.d.until||Infinity)-(b.d.until||Infinity));
+  else items=items.slice().reverse();
+  return {total:items.length,page,size,items:items.slice(page*size,page*size+size).map(({d,s})=>publicDevice(d,s))};
+}
+function publicDevice({pass,key,...d},s){return {...d,...s};}
 async function body(req){
   if(req.method!=='POST'||req.headers['x-streamdock']!=='1'||!/^application\/json\b/.test(req.headers['content-type']||''))fail('Anfrage abgelehnt.',403);
   const bytes=[];let n=0;
@@ -54,7 +96,8 @@ function start({dir,port=8787,vpn=null,open=false,quiet=false,activate=null}){
     const {devices,channels,accounts}=store.data;
     return {base,vpn:!!vpn,accounts,channels:channels.map(({url,...c})=>c),
       stats:{...live.stats,rss:Math.round(process.memoryUsage().rss/1048576)},
-      devices:devices.map(({pass,...d})=>({...d,...live.devices(d)}))};
+      packages:store.data.packages||[],counts:live.counts(),
+      recent:devices.slice(-4).reverse().map(d=>publicDevice(d,live.devices(d)))};
   }
   async function route(req,res){
     for(const [name,value] of Object.entries({
@@ -69,7 +112,7 @@ function start({dir,port=8787,vpn=null,open=false,quiet=false,activate=null}){
     if(!/^\/(?![\/\\])/.test(req.url))fail('Ungültiger Pfad.');
     const u=new URL(req.url,base),k=u.pathname;
     if(u.origin!==base||req.headers.origin&&req.headers.origin!==base||req.headers['sec-fetch-site']==='cross-site')fail('Externe Anfrage abgelehnt.',403);
-    if(['/get.php','/player_api.php'].includes(k)||/^\/(part|live)\//.test(k)){
+    if(['/get.php','/player_api.php'].includes(k)||/^\/(part|live|m3u)\//.test(k)){
       if(!['GET','HEAD'].includes(req.method))fail('Nur GET oder HEAD.',405);
       return live.handle(req,res,u,remote?identity:'');
     }
@@ -114,8 +157,41 @@ function start({dir,port=8787,vpn=null,open=false,quiet=false,activate=null}){
     const b=await body(req);
     if(k==='/api/logout'){sessions.delete(sid);res.setHeader('Set-Cookie','sd=; Max-Age=0'+cookie);return send(res,{});}
     if(k==='/api/create'){
-      const created=store.change(data=>createDevices(data,b));
-      return send(res,{...snapshot(),created});
+      const {ids,repeated}=store.change(data=>createJob(data,b));
+      const created=ids.map(id=>store.data.devices.find(d=>d.id===id)).filter(Boolean);
+      return send(res,{...snapshot(),created:created.map(d=>publicDevice(d,live.devices(d))),repeated});
+    }
+    if(k==='/api/devices')return send(res,listDevices(store,live,b));
+    if(k==='/api/device-get'){
+      const d=store.data.devices.find(x=>x.id===b.id);if(!d)fail('Zugang fehlt.',404);
+      return send(res,publicDevice(d,live.devices(d)));
+    }
+    if(k==='/api/password'){
+      const a=store.data.admin;
+      if(!same(await derive(String(b.old||''),a.salt),a.hash))fail('Das bisherige Passwort stimmt nicht.',401);
+      if(b.password!==b.again)fail('Die neuen Passwörter stimmen nicht überein.');
+      const salt=token(),hash=await derive(b.password,salt);
+      store.change(data=>{data.admin={salt,hash,changed:Date.now()};});
+      // Alle anderen Sitzungen beenden, nur diese bleibt angemeldet.
+      const id=token(32);sessions.clear();sessions.set(id,Date.now()+8*3600000);
+      res.setHeader('Set-Cookie','sd='+id+cookie);return send(res,{ok:true});
+    }
+    if(k==='/api/package'){
+      store.change(data=>{
+        data.packages??=[];data.nextPkg??=1;
+        if(b.action==='create'){
+          const name=clean(b.name,60);if(!name)fail('Bitte das Paket benennen.');
+          data.packages.push({id:data.nextPkg++,name,ids:channelSelection(b.ids,data)});
+        }else{
+          const p=data.packages.find(x=>x.id===b.id);if(!p)fail('Paket fehlt.',404);
+          if(b.action==='edit'){p.name=clean(b.name,60)||p.name;p.ids=channelSelection(b.ids,data);}
+          else if(b.action==='delete'){
+            data.packages=data.packages.filter(x=>x!==p);
+            for(const d of data.devices){d.pkgs=(d.pkgs||[]).filter(x=>x!==p.id);if(!d.pkgs.length&&!d.ids.length)d.enabled=false;}
+          }else fail('Aktion fehlt.');
+        }
+      });
+      live.recheck();return send(res,snapshot());
     }
     if(k==='/api/details'){
       const d=store.data.devices.find(x=>x.id===b.id);if(!d)fail('Zugang fehlt.',404);
@@ -128,7 +204,8 @@ function start({dir,port=8787,vpn=null,open=false,quiet=false,activate=null}){
         switch(b.action){
           case 'edit':Object.assign(d,settings(b,data),{name:clean(b.name,60)||d.name});break;
           case 'enable':d.enabled=!!b.enabled;break;
-          case 'rotate':d.pass=token(18);break;
+          case 'rotate':d.pass=token(18);d.key=token(18);break;
+          case 'rotate-link':d.key=token(18);break;
           case 'delete':data.devices=data.devices.filter(x=>x!==d);break;
           default:fail('Aktion fehlt.');
         }
@@ -136,12 +213,13 @@ function start({dir,port=8787,vpn=null,open=false,quiet=false,activate=null}){
       live.stop(b.id);return send(res,snapshot());
     }
     if(k==='/api/channel'){
-      const affected=store.data.devices.filter(x=>x.ids.includes(b.id)).map(x=>x.id);
+      const affected=store.data.devices.filter(x=>live.rights(x).has(b.id)).map(x=>x.id);
       store.change(data=>{
         const c=data.channels.find(x=>x.id===b.id);if(!c)fail('Sender fehlt.');
         if(b.action==='delete'&&c.format!=='demo'){
           data.channels=data.channels.filter(x=>x!==c);
-          for(const d of data.devices){d.ids=d.ids.filter(x=>x!==c.id);if(!d.ids.length)d.enabled=false;}
+          for(const p of data.packages||[])p.ids=p.ids.filter(x=>x!==c.id);
+          for(const d of data.devices){d.ids=d.ids.filter(x=>x!==c.id);if(!live.rights(d).size)d.enabled=false;}
         }else if(b.action==='edit'&&clean(b.name)){c.name=clean(b.name);c.group=clean(b.group,60)||c.group;}
         else fail('Unzulässige Änderung.');
       });

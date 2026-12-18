@@ -64,7 +64,8 @@ test('HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Med
     await post('login',{code,password:pw});assert.ok(!fs.existsSync(path.join(dir,'start-code.txt')));
     await post('create',{amount:15,ids:[1],names:'A\nB'},400);
     const b=await post('create',{amount:15,ids:[1],limit:1,names:'Test'});
-    assert.equal(b.devices.length,15);assert.ok(b.devices.every(d=>!d.pass));
+    assert.equal(b.created.length,15);assert.ok(b.created.every(d=>!d.pass&&!d.key));assert.equal(b.counts.total,15);
+    b.created=b.created.map(d=>d.id);
     const details=await Promise.all(b.created.map(id=>post('details',{id})));
     assert.equal(new Set(details.map(d=>d.url)).size,15);
     const files=await Promise.all(details.map(async d=>{
@@ -76,7 +77,7 @@ test('HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Med
       return live.trim().split('\n').pop();
     }));
     const first=details[0],id=b.created[0],live=first.streams[0].url;
-    const api=first.url.replace('/get.php','/player_api.php');
+    const api=first.xtreamUrl.replace('/get.php','/player_api.php');
     assert.equal((await (await get(api)).json()).user_info.auth,1);
     for(const a of ['get_live_categories','get_live_streams'])assert.equal((await (await get(api+'&action='+a)).json()).length,1);
     await get(live.replace(/\/1\.m3u8$/,'/2.m3u8'),403);
@@ -98,7 +99,7 @@ test('HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Med
     const seconds=(performance.now()-tic)/1000;
     t.diagnostic('Loopback: '+(15*rounds)+' Segmentabrufe, '+(bytes/1e6).toFixed(2)+' MB in '+seconds.toFixed(2)+' s, '+(bytes*8/1e6/seconds).toFixed(1)+' Mbit/s, höchster erfasster RSS von Server und Testclient zusammen '+Math.round(peak/1048576)+' MiB.');
     const two=await post('device',{id,action:'edit',ids:[1,2],limit:1});
-    assert.equal(two.devices[0].ids.length,2);await get(live);await get(live.replace(/\/1\.m3u8$/,'/2.m3u8'),429);
+    assert.equal((await post('device-get',{id})).ids.length,2);await get(live);await get(live.replace(/\/1\.m3u8$/,'/2.m3u8'),429);
     await post('device',{id,action:'edit',ids:[2],limit:1});
     await get(live,403);await get(files[0],403);
     await post('device',{id,action:'rotate'});
@@ -112,7 +113,7 @@ test('HTTP-Test von Einrichtung, 15 Zugängen, M3U, Xtream, Rechteentzug und Med
     assert.equal(imp.imported,1);assert.ok(!JSON.stringify(imp).includes('test.example.org'));
     await post('logout',{});await post('details',{id:b.created[1]},401);
     await close(app);await sleep(150);app=build(dir);await once(app,'listening');
-    const again=await post('login',{password:pw});assert.equal(again.devices.length,14);
+    const again=await post('login',{password:pw});assert.equal(again.counts.total,14);
     await get(details[1].url);
   }finally{await close(app);remove(dir);}
 });
