@@ -895,8 +895,8 @@ class PlayerActivity : ComponentActivity() {
             com.poweriptv.app.util.DiagLog.log("Player", "Hänger erkannt: ${if (player.playbackState == Player.STATE_BUFFERING) "lädt nach" else if (soundRuns) "Bild steht, Ton läuft" else "Bild und Ton stehen"} (seit ${(now - wdStuckSince) / 1000} s)")
             reportStoerung(if (player.playbackState == Player.STATE_BUFFERING) "Hänger (Bild steht, lädt nach)" else "Hänger (Bild eingefroren)", null, false)
         }
-        // Steht 8 s: gleich auf den Ausweich-Sender (falls es einen gibt), statt erst mehrfach neu zu verbinden
-        if (!backupTriedThisStall && now - wdStuckSince >= 8_000L) { backupTriedThisStall = true; tryBackup("steht seit 8 s") }
+        // Steht 5 s: gleich auf den Ausweich-Sender (falls es einen gibt), statt erst mehrfach neu zu verbinden
+        if (!backupTriedThisStall && now - wdStuckSince >= 5_000L) { backupTriedThisStall = true; tryBackup("steht seit 5 s") }
         if (now - wdStuckSince < 12_000L) return
         backupTriedThisStall = false
         com.poweriptv.app.util.DiagLog.log("Player", "Bild stand 12 s – verbinde neu")

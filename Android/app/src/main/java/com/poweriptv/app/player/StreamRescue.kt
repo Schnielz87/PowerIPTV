@@ -50,7 +50,7 @@ class StreamRescue(private val container: AppContainer) {
 
     /**
      * Haenger gemeldet (Dauer in ms), der von selbst wieder anlief. true = dieser Sender hakt zu oft (3x in 10 Min.)
-     * oder zu lange (ab 8 s) -> auf einen Ausweich-Sender gleichen Namens wechseln. Vorher griff die Rettungsleiter
+     * oder zu lange (ab 5 s) -> auf einen Ausweich-Sender gleichen Namens wechseln. Vorher griff die Rettungsleiter
      * nur bei Abbruch bzw. 12 s Stillstand und wurde nach jedem Wiederanlaufen zurueckgesetzt – kurze, staendige
      * Haenger fuehrten deshalb nie zum Wechsel.
      */
@@ -59,7 +59,7 @@ class StreamRescue(private val container: AppContainer) {
         val now = System.currentTimeMillis()
         hiccups.addLast(now)
         while (hiccups.isNotEmpty() && now - hiccups.first() > 600_000L) hiccups.removeFirst()
-        return ms >= 8_000L || hiccups.size >= 3
+        return ms >= 5_000L || hiccups.size >= 3
     }
 
     /**

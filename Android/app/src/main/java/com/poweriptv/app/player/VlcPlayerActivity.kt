@@ -822,8 +822,8 @@ class VlcPlayerActivity : ComponentActivity() {
             sReported = true
             reportStoerung("Hänger (Bild steht, lädt nach)", null, false)
         }
-        // Steht 8 s: gleich auf den Ausweich-Sender (falls es einen gibt), statt erst neu zu verbinden
-        if (!sBackupTried && now - sTimeAt >= 8_000 && current()?.live == true) { sBackupTried = true; tryBackup("steht seit 8 s") }
+        // Steht 5 s: gleich auf den Ausweich-Sender (falls es einen gibt), statt erst neu zu verbinden
+        if (!sBackupTried && now - sTimeAt >= 5_000 && current()?.live == true) { sBackupTried = true; tryBackup("steht seit 5 s") }
     }
 
     private fun reportStoerung(kind: String, detail: String?, appSide: Boolean) {
