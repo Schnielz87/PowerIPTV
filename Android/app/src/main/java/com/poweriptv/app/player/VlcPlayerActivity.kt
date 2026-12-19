@@ -785,6 +785,27 @@ class VlcPlayerActivity : ComponentActivity() {
     private var sTimeAt = 0L
     private var sReported = false
     private var sNormalKbps = 0
+    private var sBackupTried = false
+    private var backupBusy = false
+
+    /** Auf einen Ausweich-Sender gleichen Namens wechseln (z.B. "Sport 1 HD" -> "Sport 1 FHD"), falls es einen gibt. */
+    private fun tryBackup(why: String) {
+        if (backupBusy || current()?.live != true || watchingRecording) return
+        backupBusy = true
+        lifecycleScope.launch {
+            try {
+                val from = current()?.title.orEmpty()
+                val idx = rescue.findBackup()
+                if (idx == null) { com.poweriptv.app.util.DiagLog.log("VLC", "„$from“ $why – kein Ausweich-Sender gleichen Namens gefunden"); return@launch }
+                val to = container.playQueue.getOrNull(idx)?.title.orEmpty()
+                com.poweriptv.app.util.DiagLog.log("VLC", "„$from“ $why – wechsle auf Ausweich-Sender „$to“")
+                toast = StreamRules.msgBackup(to)
+                buffering = true
+                rescuing = true
+                try { play(idx) } finally { rescuing = false }
+            } finally { backupBusy = false }
+        }
+    }
 
     /** Zeit steht 3 s (Bild haengt/laedt nach) -> pruefen lassen, woran es liegt. */
     private fun watchStoerung(t: Long) {
@@ -792,13 +813,17 @@ class VlcPlayerActivity : ComponentActivity() {
         if (userPaused || error != null || watchingRecording || scrubSuspended || blockedRec != null) { sLastT = t; sTimeAt = now; sReported = false; return }
         if (t != sLastT) {
             if (t > 0 && playing) com.poweriptv.app.diag.StreamMeter.kbps(20).takeIf { it > 0 }?.let { sNormalKbps = it }
-            sLastT = t; sTimeAt = now; sReported = false; return
+            // Lief nach einem Haenger von selbst wieder an: zaehlen (haeufig -> Ausweich-Sender gleichen Namens)
+            if (sLastT > 0 && now - sTimeAt >= 2_000) current()?.takeIf { it.live }?.let { if (rescue.noteHiccup(it.url, now - sTimeAt)) tryBackup("hakt immer wieder") }
+            sLastT = t; sTimeAt = now; sReported = false; sBackupTried = false; return
         }
         if (sLastT <= 0) return // noch nicht gestartet
         if (!sReported && now - sTimeAt >= 3_000) {
             sReported = true
             reportStoerung("Hänger (Bild steht, lädt nach)", null, false)
         }
+        // Steht 8 s: gleich auf den Ausweich-Sender (falls es einen gibt), statt erst neu zu verbinden
+        if (!sBackupTried && now - sTimeAt >= 8_000 && current()?.live == true) { sBackupTried = true; tryBackup("steht seit 8 s") }
     }
 
     private fun reportStoerung(kind: String, detail: String?, appSide: Boolean) {

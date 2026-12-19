@@ -332,6 +332,7 @@ class PlayerActivity : ComponentActivity() {
                         val ms = System.currentTimeMillis() - rebufSince
                         rebufSince = 0L
                         if (ms >= 1000) com.poweriptv.app.util.DiagLog.log("Player", "Läuft weiter nach ${ms / 1000} s Nachladen (Nr. $rebufCount)")
+                        current()?.takeIf { it.live && ms >= 2000 }?.let { if (rescue.noteHiccup(it.url, ms)) tryBackup("hakt immer wieder") }
                     }
                 }
                 // Nachladen waehrend der Wiedergabe = Daten kommen nicht schnell genug (Netz/Anbieter)
@@ -837,6 +838,29 @@ class PlayerActivity : ComponentActivity() {
      * laeuft weiter, aber es kommen keine neuen Bilder –, wird automatisch neu verbunden (Rettungsleiter).
      * Erkennt auch Haenger, bei denen der Player weder puffert noch einen Fehler meldet.
      */
+    private var backupTriedThisStall = false
+    private var wdBuffered = false
+    private var backupBusy = false
+    private fun now0() = System.currentTimeMillis()
+
+    /** Auf einen Ausweich-Sender gleichen Namens wechseln (z.B. "Sport 1 HD" -> "Sport 1 FHD"), falls es einen gibt. */
+    private fun tryBackup(why: String) {
+        if (backupBusy || current()?.live != true || watchingRecording || timeshiftActive) return
+        backupBusy = true
+        lifecycleScope.launch {
+            try {
+                val from = current()?.title.orEmpty()
+                val idx = rescue.findBackup()
+                if (idx == null) { com.poweriptv.app.util.DiagLog.log("Player", "„$from“ $why – kein Ausweich-Sender gleichen Namens gefunden"); return@launch }
+                val to = container.playQueue.getOrNull(idx)?.title.orEmpty()
+                com.poweriptv.app.util.DiagLog.log("Player", "„$from“ $why – wechsle auf Ausweich-Sender „$to“")
+                toast = StreamRules.msgBackup(to)
+                rescuing = true
+                try { play(idx) } finally { rescuing = false }
+            } finally { backupBusy = false }
+        }
+    }
+
     private var wdPos = -1L
     private var wdFrames = -1
     private var wdStuckSince = 0L
@@ -856,7 +880,13 @@ class PlayerActivity : ComponentActivity() {
         val first = wdPos < 0
         wdPos = pos; wdFrames = frames
         val now = System.currentTimeMillis()
-        if (moving || first) { wdStuckSince = 0L; if (rebufSince == 0L) stallReported = false; return }
+        if (moving || first) {
+            // Lief nach einem Stillstand von selbst wieder an: Haenger zaehlen (haeufig -> Ausweich-Sender)
+            if (wdStuckSince > 0L && now0() - wdStuckSince >= 4_000L && !wdBuffered) e?.let { if (rescue.noteHiccup(it.url, now0() - wdStuckSince)) tryBackup("hakt immer wieder") }
+            wdStuckSince = 0L; wdBuffered = false; backupTriedThisStall = false; if (rebufSince == 0L) stallReported = false; return
+        }
+        // Stillstand mit "Nachladen" zaehlt schon beim Wiederanlaufen (onPlaybackStateChanged) – nicht doppelt
+        if (player.playbackState == Player.STATE_BUFFERING) wdBuffered = true
         if (wdStuckSince == 0L) { wdStuckSince = now; return }
         // Stoerungs-Analyse: Bild/Zeit steht schon 4 s (auch ohne "Nachladen" – z.B. Bild eingefroren, Ton laeuft)
         if (!stallReported && now - wdStuckSince >= 4_000L) {
@@ -865,7 +895,10 @@ class PlayerActivity : ComponentActivity() {
             com.poweriptv.app.util.DiagLog.log("Player", "Hänger erkannt: ${if (player.playbackState == Player.STATE_BUFFERING) "lädt nach" else if (soundRuns) "Bild steht, Ton läuft" else "Bild und Ton stehen"} (seit ${(now - wdStuckSince) / 1000} s)")
             reportStoerung(if (player.playbackState == Player.STATE_BUFFERING) "Hänger (Bild steht, lädt nach)" else "Hänger (Bild eingefroren)", null, false)
         }
+        // Steht 8 s: gleich auf den Ausweich-Sender (falls es einen gibt), statt erst mehrfach neu zu verbinden
+        if (!backupTriedThisStall && now - wdStuckSince >= 8_000L) { backupTriedThisStall = true; tryBackup("steht seit 8 s") }
         if (now - wdStuckSince < 12_000L) return
+        backupTriedThisStall = false
         com.poweriptv.app.util.DiagLog.log("Player", "Bild stand 12 s – verbinde neu")
         wdStuckSince = 0L; wdPos = -1L; wdFrames = -1
         if (!applyRescue(rescue.next(), behindLive = true)) {
