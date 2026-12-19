@@ -58,6 +58,7 @@ import com.poweriptv.app.data.VideoScale
 import com.poweriptv.app.data.PlayerEngine
 import com.poweriptv.app.util.LocalIsTv
 import com.poweriptv.app.ui.components.DiagLogSection
+import com.poweriptv.app.ui.components.StoerungenSection
 import com.poweriptv.app.data.SettingsRepository
 import com.poweriptv.app.ui.components.PowerTopBar
 import com.poweriptv.app.ui.components.tvFocus
@@ -507,7 +508,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                6 -> SettingsSection("Störungen beim Abspielen") { com.poweriptv.app.ui.components.StoerungenSection(container) }
+                6 -> SettingsSection("Störungen beim Abspielen") { StoerungenSection(container) }
             }
         }
         }
