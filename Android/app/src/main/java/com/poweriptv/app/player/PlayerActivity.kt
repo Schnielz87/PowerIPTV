@@ -209,6 +209,8 @@ class PlayerActivity : ComponentActivity() {
             .connectTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
             .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
+            // Datenrate mitzaehlen (Stoerungs-Analyse: liefert der Anbieter genug?)
+            .addNetworkInterceptor(com.poweriptv.app.diag.StreamMeter.interceptor())
             .build()
         val dataSourceFactory = DefaultDataSource.Factory(this, OkHttpDataSource.Factory(playerHttp))
         // Decoder-Fallback: schlaegt der Hardware-Decoder fehl, wird ein anderer versucht
@@ -260,6 +262,11 @@ class PlayerActivity : ComponentActivity() {
         player.addListener(object : Player.Listener {
             override fun onPlayerError(e: PlaybackException) {
                 com.poweriptv.app.util.DiagLog.log("Player", "Fehler ${e.errorCodeName}: ${e.message}${e.cause?.let { c -> " / ${c.javaClass.simpleName}: ${c.message}" } ?: ""}")
+                // Stoerungs-Analyse: woran lag der Abbruch? (Decoder/Speicher = App/Geraet, sonst Netz/Anbieter pruefen)
+                val appSide = e.errorCode in listOf(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED,
+                    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES) ||
+                    e.cause is OutOfMemoryError || e.cause?.cause is OutOfMemoryError || (e.message ?: "").contains("OutOfMemory")
+                reportStoerung("Abbruch", "${e.errorCodeName}: ${e.message ?: ""}${e.cause?.let { c -> " / ${c.javaClass.simpleName}: ${c.message}" } ?: ""}", appSide)
                 // Schaerfe-Filter laeuft auf diesem Geraet nicht -> ohne Filter weiter
                 if (sharpenOn && (e.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
                         e.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED)) {
@@ -601,6 +608,7 @@ class PlayerActivity : ComponentActivity() {
                             }
                             if (!watchingRecording && !timeshiftActive) updateEpisodeFlow(player.currentPosition, player.duration, player.isPlaying)
                             trackResume()
+                            watchStoerung()
                             checkSleep()
                         }
                     }
@@ -941,6 +949,31 @@ class PlayerActivity : ComponentActivity() {
         val dur = player.duration.takeIf { it > 0 && !broken } ?: lastDur
         val pos = if (broken) lastPos else player.currentPosition
         if (dur > 0) container.resume.save(e.url, pos, dur)
+    }
+
+    // ---------- Stoerungs-Analyse (Einstellungen → Störungen) ----------
+    private var normalKbps = 0
+    private var normalAt = 0L
+    private var stallReported = false
+
+    /** Alle 0,5 s: normale Datenrate merken; haengt das Bild 3 s (Nachladen), pruefen lassen, woran es liegt. */
+    private fun watchStoerung() {
+        val now = System.currentTimeMillis()
+        if (player.isPlaying && now - normalAt > 5_000) { normalAt = now; com.poweriptv.app.diag.StreamMeter.kbps(20).takeIf { it > 0 }?.let { normalKbps = it } }
+        if (rebufSince == 0L) { stallReported = false; return }
+        if (!stallReported && now - rebufSince >= 3_000 && !timeshiftActive && !watchingRecording && !playingBuffer) {
+            stallReported = true
+            reportStoerung("Hänger (Bild steht, lädt nach)", null, false)
+        }
+    }
+
+    private fun reportStoerung(kind: String, detail: String?, appSide: Boolean) {
+        val e = current() ?: return
+        if (e.url.startsWith("/") || watchingRecording) return // eigene Aufnahme/Download: kein Netz im Spiel
+        val stall = com.poweriptv.app.diag.StreamMeter.kbps(3)
+        container.scope.launch {
+            com.poweriptv.app.diag.Stoerungen.analyse(container, e.title, e.live, kind, "Standard-Player", normalKbps, stall, detail, appSide)
+        }
     }
 
     /** Letzte sichere Position/Laenge des laufenden Titels (fuer Haenger/Abstuerze). */
@@ -1368,6 +1401,7 @@ class PlayerActivity : ComponentActivity() {
     private fun play(index: Int) {
         saveResume()
         lastPos = 0L; lastDur = 0L; lastAutoSave = System.currentTimeMillis()
+        normalKbps = 0; stallReported = false; com.poweriptv.app.diag.StreamMeter.reset()
         stopTimeshift()
         val queue = container.playQueue
         if (queue.isEmpty()) { finish(); return }

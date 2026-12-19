@@ -198,6 +198,7 @@ class VlcPlayerActivity : ComponentActivity() {
                 }
                 MediaPlayer.Event.Paused, MediaPlayer.Event.Stopped -> { playing = false; runOnUiThread { updatePip() } }
                 MediaPlayer.Event.EncounteredError -> runOnUiThread {
+                    reportStoerung("Abbruch", "VLC: Fehler beim Abspielen", false)
                     // Film bricht ab, waehrend die Spul-Vorschau lief -> Anbieter erlaubt keine 2. Verbindung
                     if (scrubPreview?.recentlyUsed() == true && scrubPreview?.exclusive == false && container.settings.scrubPreviewEnum() == ScrubPreviewMode.AUTO) {
                         // Ab jetzt Ein-Verbindungs-Modus: Vorschau bleibt, der Film haelt beim Spulen nur kurz an
@@ -306,6 +307,7 @@ class VlcPlayerActivity : ComponentActivity() {
                             }
                             checkSleep()
                             checkStall()
+                            watchStoerung(runCatching { mediaPlayer.time }.getOrDefault(-1L))
                             checkQuality()
                         }
                     }
@@ -774,7 +776,38 @@ class VlcPlayerActivity : ComponentActivity() {
             // Software-Decoder deswegen hat mehr geschadet als genuetzt (grauer Bildschirm, Ruckeln) -> entfernt.
             // Umgeschaltet wird nur noch bei einem echten Haenger (Zeit steht, siehe checkStall).
         }
+        if (qRead in 1 until read) com.poweriptv.app.diag.StreamMeter.record(read - qRead)
         qLost = lost; qShown = shown; qRead = read
+    }
+
+    // ---------- Stoerungs-Analyse (Einstellungen → Störungen) ----------
+    private var sLastT = -1L
+    private var sTimeAt = 0L
+    private var sReported = false
+    private var sNormalKbps = 0
+
+    /** Zeit steht 3 s (Bild haengt/laedt nach) -> pruefen lassen, woran es liegt. */
+    private fun watchStoerung(t: Long) {
+        val now = System.currentTimeMillis()
+        if (userPaused || error != null || watchingRecording || scrubSuspended || blockedRec != null) { sLastT = t; sTimeAt = now; sReported = false; return }
+        if (t != sLastT) {
+            if (t > 0 && playing) com.poweriptv.app.diag.StreamMeter.kbps(20).takeIf { it > 0 }?.let { sNormalKbps = it }
+            sLastT = t; sTimeAt = now; sReported = false; return
+        }
+        if (sLastT <= 0) return // noch nicht gestartet
+        if (!sReported && now - sTimeAt >= 3_000) {
+            sReported = true
+            reportStoerung("Hänger (Bild steht, lädt nach)", null, false)
+        }
+    }
+
+    private fun reportStoerung(kind: String, detail: String?, appSide: Boolean) {
+        val e = current() ?: return
+        if (e.url.startsWith("/") || watchingRecording) return
+        val stall = com.poweriptv.app.diag.StreamMeter.kbps(6)
+        container.scope.launch {
+            com.poweriptv.app.diag.Stoerungen.analyse(container, e.title, e.live, kind, "VLC", sNormalKbps, stall, detail, appSide)
+        }
     }
 
     private fun checkStall() {
@@ -932,6 +965,7 @@ class VlcPlayerActivity : ComponentActivity() {
 
     private fun play(index: Int) {
         saveResume()
+        sNormalKbps = 0; sLastT = -1L; sReported = false; com.poweriptv.app.diag.StreamMeter.reset()
         val queue = container.playQueue
         if (queue.isEmpty()) { finish(); return }
         val prev = container.playIndex

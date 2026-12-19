@@ -2,6 +2,7 @@ package com.poweriptv.app.ui.screens
 
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.ReportProblem
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Save
@@ -506,6 +507,7 @@ fun SettingsScreen(
                         )
                     }
                 }
+                6 -> SettingsSection("Störungen beim Abspielen") { com.poweriptv.app.ui.components.StoerungenSection(container) }
             }
         }
         }
@@ -530,6 +532,7 @@ private val SETTINGS_TABS = listOf(
     "Daten" to Icons.Filled.Save,
     "Dienste" to Icons.Filled.AutoAwesome,
     "System" to Icons.Filled.Info,
+    "Störungen" to Icons.Filled.ReportProblem,
 )
 
 /** Auswahl mit Titel, Erklaerung und Optionen (Einstellungen → Bild & Verbindung). */
