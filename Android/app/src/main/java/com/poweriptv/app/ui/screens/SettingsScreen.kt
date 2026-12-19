@@ -498,7 +498,6 @@ fun SettingsScreen(
                         val introSound by s.introSound.collectAsState()
                         SwitchRow("Start-Klang", "Kurzer Klang beim Oeffnen der App", introSound) { s.setIntroSound(it) }
                     }
-                    SettingsSection("Protokoll für die Fehlersuche") { DiagLogSection() }
                     SettingsSection("Info") {
                         Text("PowerIPTV ${container.updates.currentVersion}")
                         Text(
@@ -508,7 +507,10 @@ fun SettingsScreen(
                         )
                     }
                 }
-                6 -> SettingsSection("Störungen beim Abspielen") { StoerungenSection(container) }
+                6 -> {
+                    SettingsSection("Störungen beim Abspielen") { StoerungenSection(container) }
+                    SettingsSection("Protokoll für die Fehlersuche") { DiagLogSection() }
+                }
             }
         }
         }
