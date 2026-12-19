@@ -23,7 +23,16 @@ object SeriesIdentity {
     }
 
     /** Schluessel fuer gelerntes Wissen ueber eine Serie ("N:dexter wiedererwachen"), null wenn der Name nichts taugt. */
-    fun key(name: String): String? = nameKey(name).takeIf { it.length >= 2 }?.let { "N:$it" }
+    fun key(name: String): String? {
+        // Ergebnis merken: der Player fragt alle 0,5 s – ohne Merken entstand staendig Speicher-Muell (Absturz auf TV-Sticks)
+        val k = cache[name] ?: (nameKey(name).takeIf { it.length >= 2 }?.let { "N:$it" } ?: "").also {
+            if (cache.size > 500) cache.clear()
+            cache[name] = it
+        }
+        return k.takeIf { it.isNotEmpty() }
+    }
+
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     /** Jahr der Serie: aus der Anbieter-Angabe, sonst aus "(2025)" im Namen. */
     fun year(name: String, year: Int?): Int? =

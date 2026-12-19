@@ -133,7 +133,20 @@ object Stoerungen {
         appProblem: Boolean = false,
     ) {
         val now = System.currentTimeMillis()
-        if (running || now - lastRun < 45_000L) return
+        if (running || now - lastRun < 45_000L) {
+            // Kurz nach der letzten Pruefung: nicht erneut messen, aber trotzdem zaehlen (sonst fehlen Folge-Haenger)
+            val ctx = container.appContext
+            val prev = list(ctx).lastOrNull()?.takeIf { now - it.at < 180_000L } ?: return
+            val s = Stoerung(
+                now, title, live, kind, player, prev.cause,
+                "Kurz nach der vorigen Störung (${(now - prev.at) / 1000} s) – Ergebnis der Prüfung von dort übernommen.",
+                listOf("Datenrate vorher: ${mbit(normalKbps)}", "Datenrate im Moment der Störung: ${mbit(stallKbps)}", "Player: $player") +
+                    listOfNotNull(detail?.takeIf { it.isNotBlank() }?.let { "Fehlermeldung des Players: ${com.poweriptv.app.util.DiagLog.redact(it).take(200)}" }),
+            )
+            save(ctx, list(ctx) + s)
+            com.poweriptv.app.util.DiagLog.log("Störung", "${s.kind} bei „${s.title}“ → ${s.cause} (wie vorige Prüfung)")
+            return
+        }
         running = true
         lastRun = now
         try {

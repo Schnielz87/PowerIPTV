@@ -1304,7 +1304,7 @@ class VlcPlayerActivity : ComponentActivity() {
         // Gelerntes Intro: Knopf genau zum Intro-Beginn, 7 s sichtbar. Ist das Intro noch nicht bekannt, KEIN Knopf
         // (wie Netflix) – der fruehere Standardsprung (85 s ab Start) uebersprang bei Serien mit Anfangsszene
         // (z.B. Breaking Bad) die Handlung statt des Intros.
-        val showFrom = e?.item?.let { container.resume.intro(it)?.first }
+        val showFrom = e?.item?.takeIf { EpisodeFlow.isEpisode(e) }?.let { container.resume.intro(it)?.first }
         showSkipIntro = showFrom != null && EpisodeFlow.isEpisode(e) && !introSkipped && isPlaying &&
             pos in showFrom..(showFrom + EpisodeFlow.INTRO_SHOW_MS)
     }

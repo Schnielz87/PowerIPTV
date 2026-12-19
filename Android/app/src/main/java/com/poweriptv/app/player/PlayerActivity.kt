@@ -856,9 +856,17 @@ class PlayerActivity : ComponentActivity() {
         val first = wdPos < 0
         wdPos = pos; wdFrames = frames
         val now = System.currentTimeMillis()
-        if (moving || first) { wdStuckSince = 0L; return }
+        if (moving || first) { wdStuckSince = 0L; if (rebufSince == 0L) stallReported = false; return }
         if (wdStuckSince == 0L) { wdStuckSince = now; return }
+        // Stoerungs-Analyse: Bild/Zeit steht schon 4 s (auch ohne "Nachladen" – z.B. Bild eingefroren, Ton laeuft)
+        if (!stallReported && now - wdStuckSince >= 4_000L) {
+            stallReported = true
+            val soundRuns = pos != wdPos || player.isPlaying
+            com.poweriptv.app.util.DiagLog.log("Player", "Hänger erkannt: ${if (player.playbackState == Player.STATE_BUFFERING) "lädt nach" else if (soundRuns) "Bild steht, Ton läuft" else "Bild und Ton stehen"} (seit ${(now - wdStuckSince) / 1000} s)")
+            reportStoerung(if (player.playbackState == Player.STATE_BUFFERING) "Hänger (Bild steht, lädt nach)" else "Hänger (Bild eingefroren)", null, false)
+        }
         if (now - wdStuckSince < 12_000L) return
+        com.poweriptv.app.util.DiagLog.log("Player", "Bild stand 12 s – verbinde neu")
         wdStuckSince = 0L; wdPos = -1L; wdFrames = -1
         if (!applyRescue(rescue.next(), behindLive = true)) {
             error = "Der Sender liefert gerade kein Bild – bitte später erneut versuchen"
@@ -960,7 +968,7 @@ class PlayerActivity : ComponentActivity() {
     private fun watchStoerung() {
         val now = System.currentTimeMillis()
         if (player.isPlaying && now - normalAt > 5_000) { normalAt = now; com.poweriptv.app.diag.StreamMeter.kbps(20).takeIf { it > 0 }?.let { normalKbps = it } }
-        if (rebufSince == 0L) { stallReported = false; return }
+        if (rebufSince == 0L) { if (wdStuckSince == 0L) stallReported = false; return }
         if (!stallReported && now - rebufSince >= 3_000 && !timeshiftActive && !watchingRecording && !playingBuffer) {
             stallReported = true
             reportStoerung("Hänger (Bild steht, lädt nach)", null, false)
@@ -1324,7 +1332,7 @@ class PlayerActivity : ComponentActivity() {
         // Gelerntes Intro: Knopf genau zum Intro-Beginn, 7 s sichtbar. Ist das Intro noch nicht bekannt, KEIN Knopf
         // (wie Netflix) – der fruehere Standardsprung (85 s ab Start) uebersprang bei Serien mit Anfangsszene
         // (z.B. Breaking Bad) die Handlung statt des Intros.
-        val showFrom = e?.item?.let { container.resume.intro(it)?.first }
+        val showFrom = e?.item?.takeIf { EpisodeFlow.isEpisode(e) }?.let { container.resume.intro(it)?.first }
         showSkipIntro = showFrom != null && EpisodeFlow.isEpisode(e) && !introSkipped && isPlaying &&
             pos in showFrom..(showFrom + EpisodeFlow.INTRO_SHOW_MS)
     }

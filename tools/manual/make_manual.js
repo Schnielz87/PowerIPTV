@@ -41,7 +41,7 @@ const c = [];
 c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'Portiva – PowerIPTV', bold: true, size: 64, color: '1E3A5F' })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 }, children: [new TextRun({ text: 'Bedienungsanleitung', size: 40, color: CYAN })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [t('Für Handy, Tablet, Fire TV und Android TV')] }));
-c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.255 · Dezember 2026', color: '666666' })] }));
+c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.256 · Dezember 2026', color: '666666' })] }));
 c.push(new Paragraph({ children: [new PageBreak()] }));
 c.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [t('Inhalt')] }));
 c.push(new TableOfContents('Inhalt', { hyperlink: true, headingStyleRange: '1-2' }));
@@ -241,7 +241,7 @@ c.push(tip('Beim Umzug vom Handy auf den Fire TV: Sicherung mit Passwort erstell
 c.push(h1('13. Hilfe bei Problemen'));
 c.push(p('Am Windows-PC (ab 1.1.235): Einstellungen → System → „Protokoll für die Fehlersuche“ – genauso mit „Als QR-Code“, „Anzeigen“ und „Löschen“, zusätzlich „Kopieren“ (dann einfach im Chat mit Strg+V einfügen). Es enthält Player-Ereignisse (Start, Ladezeit, Bildformat, Nachladen, Hänger), Updates, Abgleich, EPG und Abstürze.'));
 c.push(h2('Störungs-Analyse: Liegt es am Anbieter oder an mir?'));
-c.push(p('Handy, Tablet, Fire TV und Android TV (ab 1.1.254): Hängt das Bild 3 Sekunden oder bricht die Wiedergabe ab, prüft Portiva sofort im Hintergrund: Hat das Gerät Internet (neutraler Test bei Google)? Wie schnell ist die Leitung (2-MB-Test bei Cloudflare)? Antwortet der Server des Anbieters und wie schnell? Sind alle Verbindungen des Zugangs belegt? Wie viele Daten kamen vom Sender vorher und im Moment der Störung? Wie gut ist der WLAN-Empfang? Daraus ergibt sich das Ergebnis: Internet bei dir, WLAN bei dir, Anbieter-Server, Zugang anderweitig belegt, App/Gerät oder unklar.'));
+c.push(p('Handy, Tablet, Fire TV und Android TV (ab 1.1.254): Hängt das Bild 3–4 Sekunden (auch eingefroren bei laufendem Ton) oder bricht die Wiedergabe ab, prüft Portiva sofort im Hintergrund: Hat das Gerät Internet (neutraler Test bei Google)? Wie schnell ist die Leitung (2-MB-Test bei Cloudflare)? Antwortet der Server des Anbieters und wie schnell? Sind alle Verbindungen des Zugangs belegt? Wie viele Daten kamen vom Sender vorher und im Moment der Störung? Wie gut ist der WLAN-Empfang? Daraus ergibt sich das Ergebnis: Internet bei dir, WLAN bei dir, Anbieter-Server, Zugang anderweitig belegt, App/Gerät oder unklar.'));
 c.push(step('Einstellungen → Reiter „Störungen“ → „Fehlerzusammenfassung“: wie oft welche Ursache, welche Sender am häufigsten, Einschätzung.', 'nS'));
 c.push(step('„Ausführlicher Bericht (TXT)“: jede Störung mit Uhrzeit, Sender und allen Messwerten. Am Handy „Teilen / Kopieren“ (z. B. per WhatsApp oder Mail an den Anbieter) oder „Als TXT speichern“ (Download-Ordner); am Fernseher „Als QR-Code“ und mit dem Handy scannen.', 'nS'));
 c.push(tip('Zugangsdaten stehen nie im Bericht. Für den Internet-Test fragt die App nur neutrale Adressen ab – ohne Angabe, was geschaut wird. Höchstens eine Prüfung alle 45 Sekunden, die letzten 60 Störungen bleiben gespeichert.'));
