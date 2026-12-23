@@ -300,6 +300,13 @@ class PlayerActivity : ComponentActivity() {
                 val liveBroken = current()?.live == true && e.errorCode in 3000..3999
                 // Interner Haenger des Standard-Players (Decoder/Bildausgabe reagiert nicht mehr) -> frischer Player;
                 // passiert es beim selben Sender erneut, uebernimmt VLC (laeuft bei wackeligen Live-Streams robuster)
+                // Live-Sender haengt sich intern auf -> zuerst auf einen Ausweich-Sender gleichen Namens
+                if (e.errorCode == PlaybackException.ERROR_CODE_TIMEOUT && cause == null && current()?.live == true &&
+                    !watchingRecording && !timeshiftActive && !timeoutBackupTried) {
+                    timeoutBackupTried = true
+                    tryBackup("brach ab (Player hing)") { lifecycleScope.launch { delay(300); play(container.playIndex) } }
+                    return
+                }
                 if (e.errorCode == PlaybackException.ERROR_CODE_TIMEOUT && cause == null) {
                     val url = current()?.url
                     val now = System.currentTimeMillis()
@@ -325,7 +332,7 @@ class PlayerActivity : ComponentActivity() {
 
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_READY) {
-                    error = null; rescue.recovered()
+                    error = null; rescue.recovered(); timeoutBackupTried = false
                     if (!exoReadyLogged) { exoReadyLogged = true; com.poweriptv.app.util.DiagLog.log("Player", "Bereit nach ${System.currentTimeMillis() - exoStartedAt} ms") }
                     // Ende eines Nachladens: wie lange stand das Bild?
                     if (rebufSince > 0) {
@@ -395,7 +402,7 @@ class PlayerActivity : ComponentActivity() {
 
         videoScale = container.settings.videoScaleEnum()
         play(container.playIndex)
-        lifecycleScope.launch { while (true) { delay(2000); runCatching { liveWatchdog() } } }
+        lifecycleScope.launch { while (true) { delay(1000); runCatching { liveWatchdog() } } }
 
         setContent {
             PowerTheme {
@@ -844,14 +851,15 @@ class PlayerActivity : ComponentActivity() {
     private fun now0() = System.currentTimeMillis()
 
     /** Auf einen Ausweich-Sender gleichen Namens wechseln (z.B. "Sport 1 HD" -> "Sport 1 FHD"), falls es einen gibt. */
-    private fun tryBackup(why: String) {
-        if (backupBusy || current()?.live != true || watchingRecording || timeshiftActive) return
+    private var timeoutBackupTried = false
+    private fun tryBackup(why: String, onNone: (() -> Unit)? = null) {
+        if (backupBusy || current()?.live != true || watchingRecording || timeshiftActive) { onNone?.invoke(); return }
         backupBusy = true
         lifecycleScope.launch {
             try {
                 val from = current()?.title.orEmpty()
                 val idx = rescue.findBackup()
-                if (idx == null) { com.poweriptv.app.util.DiagLog.log("Player", "„$from“ $why – kein Ausweich-Sender gleichen Namens gefunden"); return@launch }
+                if (idx == null) { com.poweriptv.app.util.DiagLog.log("Player", "„$from“ $why – kein Ausweich-Sender gleichen Namens gefunden"); onNone?.invoke(); return@launch }
                 val to = container.playQueue.getOrNull(idx)?.title.orEmpty()
                 com.poweriptv.app.util.DiagLog.log("Player", "„$from“ $why – wechsle auf Ausweich-Sender „$to“")
                 toast = StreamRules.msgBackup(to)
@@ -876,7 +884,9 @@ class PlayerActivity : ComponentActivity() {
         counters?.ensureUpdated()
         val frames = counters?.renderedOutputBufferCount ?: -1
         val video = player.videoFormat != null && frames >= 0
-        val moving = wdPos >= 0 && pos != wdPos && (!video || frames != wdFrames)
+        // "Laeuft" nur bei echtem Fortschritt: ein eingefrorenes Bild, das alle paar Sekunden mal ein Einzelbild
+        // zeigt, oder nur weiterlaufender Ton zaehlt als Stillstand (sonst setzt jedes Einzelbild die Uhr zurueck)
+        val moving = wdPos >= 0 && pos - wdPos >= 400L && (!video || frames - wdFrames >= 6)
         val first = wdPos < 0
         wdPos = pos; wdFrames = frames
         val now = System.currentTimeMillis()
@@ -887,7 +897,8 @@ class PlayerActivity : ComponentActivity() {
         }
         // Stillstand mit "Nachladen" zaehlt schon beim Wiederanlaufen (onPlaybackStateChanged) – nicht doppelt
         if (player.playbackState == Player.STATE_BUFFERING) wdBuffered = true
-        if (wdStuckSince == 0L) { wdStuckSince = now; return }
+        // Der Stillstand begann irgendwann seit der letzten Pruefung (vor 1 s)
+        if (wdStuckSince == 0L) { wdStuckSince = now - 1_000L; return }
         // Stoerungs-Analyse: Bild/Zeit steht schon 4 s (auch ohne "Nachladen" – z.B. Bild eingefroren, Ton laeuft)
         if (!stallReported && now - wdStuckSince >= 4_000L) {
             stallReported = true
