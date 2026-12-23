@@ -63,7 +63,7 @@ fun UpdateScreen(app: AppState) {
                     Text("${(p * 100).toInt()} %", style = MaterialTheme.typography.bodySmall)
                 }
                 Button(onClick = { u.downloadAndInstall() }, enabled = progress == null, modifier = Modifier.handCursor()) { Text("Jetzt herunterladen & installieren") }
-                Text("Portiva schließt sich danach kurz, der Installer aktualisiert und du startest Portiva neu.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("PowerIPTV schließt sich danach kurz, der Installer aktualisiert und du startest PowerIPTV neu.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (u.lastCheck > 0 && !checking) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Filled.CheckCircle, null, tint = Success); Spacer(Modifier.width(8.dp)); Text("Du hast die neueste Version.")
@@ -77,7 +77,7 @@ fun UpdateScreen(app: AppState) {
         }
         SettingsCard {
             ToggleRow("Automatisch prüfen (alle 24 Stunden)", auto, "Bei einer neuen Version erscheint ein Hinweis auf der Startseite.") { u.setAutoCheck(it) }
-            Text("Updates kommen direkt aus den GitHub-Releases von Portiva – ohne Store und ohne GitHub-Konto. Zugänge, Favoriten und Einstellungen bleiben erhalten.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Updates kommen direkt aus den GitHub-Releases von PowerIPTV – ohne Store und ohne GitHub-Konto. Zugänge, Favoriten und Einstellungen bleiben erhalten.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedButton(onClick = { openUrl(available?.pageUrl ?: "https://github.com/${UpdateChecker.REPO}/releases") }, modifier = Modifier.handCursor()) { Text("Versionen auf GitHub ansehen") }
         }
         available?.notes?.takeIf { it.isNotBlank() }?.let { notes ->

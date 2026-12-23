@@ -592,11 +592,11 @@ struct SendToDeviceSheet: View {
         NavigationStack {
             List {
                 if showInfo {
-                    Text("Portiva Link schickt den laufenden Film oder Sender an ein anderes Portiva-Gerät im selben Netz (TV-Stick, Handy, Tablet, PC oder Receiver). Dort läuft er an derselben Stelle weiter, hier wird gestoppt.")
+                    Text("PowerIPTV Link schickt den laufenden Film oder Sender an ein anderes PowerIPTV-Gerät im selben Netz (TV-Stick, Handy, Tablet, PC oder Receiver). Dort läuft er an derselben Stelle weiter, hier wird gestoppt.")
                         .font(.footnote).foregroundColor(.secondary)
                 }
                 if let d = devices {
-                    if d.isEmpty { Text("Kein Gerät gefunden. Portiva muss auf dem anderen Gerät laufen (gleiches Heimnetz – WLAN oder LAN-Kabel am Router). Sonst unten die IP-Adresse eingeben (steht beim Enigma2-Receiver unten auf der Portiva-Startseite).").foregroundColor(.secondary) }
+                    if d.isEmpty { Text("Kein Gerät gefunden. PowerIPTV muss auf dem anderen Gerät laufen (gleiches Heimnetz – WLAN oder LAN-Kabel am Router). Sonst unten die IP-Adresse eingeben (steht beim Enigma2-Receiver unten auf der PowerIPTV-Startseite).").foregroundColor(.secondary) }
                     ForEach(d) { dev in
                         Button {
                             status = "Sende an \(dev.name) …"
@@ -617,19 +617,19 @@ struct SendToDeviceSheet: View {
                                         LinkService.savedHosts = [ip] + LinkService.savedHosts.filter { $0 != ip }
                                         devices = (devices ?? []).filter { $0.host != dev.host } + [dev]
                                         status = "„\(dev.name)“ gefunden – antippen zum Senden"; manualIp = ""
-                                    } else { status = "Unter \(ip) antwortet kein Portiva-Gerät" }
+                                    } else { status = "Unter \(ip) antwortet kein PowerIPTV-Gerät" }
                                 }
                             }.disabled(manualIp.trimmingCharacters(in: .whitespaces).isEmpty)
                         }
                     }
-                } else { HStack { ProgressView(); Text("Suche Portiva-Geräte im Heimnetz …") } }
+                } else { HStack { ProgressView(); Text("Suche PowerIPTV-Geräte im Heimnetz …") } }
                 if let status { Text(status).foregroundColor(.accentColor) }
             }
-            .navigationTitle("Portiva Link")
+            .navigationTitle("PowerIPTV Link")
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
                     Button { showInfo.toggle() } label: { Image(systemName: showInfo ? "info.circle.fill" : "info.circle") }
-                        .accessibilityLabel("Was ist Portiva Link?")
+                        .accessibilityLabel("Was ist PowerIPTV Link?")
                 }
                 ToolbarItem(placement: .navigationBarTrailing) {
                     Button("Neu suchen") { devices = nil; Task { devices = await LinkService.discover() } }

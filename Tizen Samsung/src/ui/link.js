@@ -13,7 +13,7 @@ export function showAccountQr(p) {
     content: h('div', { style: { textAlign: 'center' } },
       h('img', { src: qrImage(accountQr(p), 9), style: { width: '460px', height: '460px', borderRadius: '16px', imageRendering: 'pixelated' } }),
       h('p.dialog-text.small', { style: { marginTop: '18px' } },
-        'Am Handy/Tablet in Portiva: Benutzer wechseln → Neuer Zugang → „QR-Code scannen“.\nNur dir selbst zeigen – der Code enthält die Zugangsdaten.')),
+        'Am Handy/Tablet in PowerIPTV: Benutzer wechseln → Neuer Zugang → „QR-Code scannen“.\nNur dir selbst zeigen – der Code enthält die Zugangsdaten.')),
     buttons: [{ label: '✕ Schließen', primary: true }, { label: 'Auf Receiver übertragen (Code eingeben)', onClick: () => sendToReceiver(p) }],
   });
 }
@@ -57,7 +57,7 @@ export async function receiveAccount() {
       h('img', { src: qrImage(pairQr(ip, code), 8), style: { width: '420px', height: '420px', borderRadius: '16px', marginRight: '40px', imageRendering: 'pixelated' } }),
       h('div', { style: { flex: '1 1 auto' } },
         h('p.dialog-text', null,
-          '1. Am Handy Portiva öffnen → Benutzer wechseln.\n' +
+          '1. Am Handy PowerIPTV öffnen → Benutzer wechseln.\n' +
           '2. Beim gewünschten Zugang auf das QR-Symbol tippen.\n' +
           '3. „An TV-Stick / Fernseher senden“ → diesen Code scannen.\n\n' +
           `Code ${code} · Handy und Fernseher im selben WLAN.`),
@@ -72,7 +72,7 @@ export async function receiveAccount() {
       status.textContent = 'Suche das Handy im Heimnetz …';
       devices = await discover(ip);
       if (!open) return;
-      status.textContent = devices.length ? `Warte auf das Handy … (${devices.map((d) => d.name).join(', ')})` : 'Noch kein Portiva-Gerät gefunden – Portiva am Handy geöffnet?';
+      status.textContent = devices.length ? `Warte auf das Handy … (${devices.map((d) => d.name).join(', ')})` : 'Noch kein PowerIPTV-Gerät gefunden – PowerIPTV am Handy geöffnet?';
     }
     const a = devices.length ? await fetchOffer(devices, code) : null;
     if (!open) return;
@@ -95,21 +95,21 @@ export async function receiveAccount() {
 
 /** Laufende Wiedergabe an ein anderes Portiva-Geraet (TV-Stick, Tablet, PC) geben. onSent(name) stoppt hier. */
 export async function sendToDevice(play, onSent) {
-  toast('Suche Portiva-Geräte im Heimnetz …', 6000);
+  toast('Suche PowerIPTV-Geräte im Heimnetz …', 6000);
   const list = await discover();
-  if (!list.length) toast('Kein Gerät gefunden – Portiva dort öffnen (gleiches Heimnetz, WLAN oder LAN-Kabel) oder IP-Adresse eingeben', 5000);
+  if (!list.length) toast('Kein Gerät gefunden – PowerIPTV dort öffnen (gleiches Heimnetz, WLAN oder LAN-Kabel) oder IP-Adresse eingeben', 5000);
   const send = async (d) => {
     const err = await sendPlay(d, Object.assign({ from: isVega() ? 'Fire TV' : 'Samsung TV' }, play));
     if (err) toast(err); else { toast(`Läuft jetzt auf „${d.name}“`); onSent(d.name); }
   };
-  const INFO = 'Portiva Link schickt den laufenden Film oder Sender an ein anderes Portiva-Gerät im selben Netz (TV-Stick, Handy, Tablet, PC oder Receiver). Dort läuft er an derselben Stelle weiter, hier wird gestoppt.';
-  const info = { label: 'ⓘ Was ist Portiva Link?', onSelect: () => { toast(INFO, 8000); setTimeout(() => sendToDevice(play, onSent), 50); } };
-  choose('Portiva Link – an Gerät senden', [info].concat(list.map((d) => ({ label: d.name, onSelect: () => send(d) }))).concat([{
+  const INFO = 'PowerIPTV Link schickt den laufenden Film oder Sender an ein anderes PowerIPTV-Gerät im selben Netz (TV-Stick, Handy, Tablet, PC oder Receiver). Dort läuft er an derselben Stelle weiter, hier wird gestoppt.';
+  const info = { label: 'ⓘ Was ist PowerIPTV Link?', onSelect: () => { toast(INFO, 8000); setTimeout(() => sendToDevice(play, onSent), 50); } };
+  choose('PowerIPTV Link – an Gerät senden', [info].concat(list.map((d) => ({ label: d.name, onSelect: () => send(d) }))).concat([{
     label: '＋ Gerät per IP-Adresse …',
     onSelect: () => askIp(async (ip) => {
       toast(`Verbinde mit ${ip} …`);
       const d = await probe(ip);
-      if (!d) { toast(`Unter ${ip} antwortet kein Portiva-Gerät`); return; }
+      if (!d) { toast(`Unter ${ip} antwortet kein PowerIPTV-Gerät`); return; }
       saveHost(ip);
       send(d);
     }),

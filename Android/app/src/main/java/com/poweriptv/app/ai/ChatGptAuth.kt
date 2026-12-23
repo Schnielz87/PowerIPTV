@@ -212,10 +212,10 @@ class ChatGptAuth(
                     out.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray())
                     return@use
                 }
-                val back = returnUrl?.let { "<p><a href='$it'>Zurück zu Portiva</a></p>" } ?: "<p>Du kannst dieses Fenster schließen.</p>"
+                val back = returnUrl?.let { "<p><a href='$it'>Zurück zu PowerIPTV</a></p>" } ?: "<p>Du kannst dieses Fenster schließen.</p>"
                 val html = "<html><head><meta charset=utf-8><meta name=viewport content='width=device-width'></head>" +
                     "<body style='font-family:sans-serif;text-align:center;padding:40px;background:#0b1220;color:#fff'>" +
-                    "<h2>Fertig!</h2><p>Portiva ist jetzt mit ChatGPT verbunden.</p>$back</body></html>"
+                    "<h2>Fertig!</h2><p>PowerIPTV ist jetzt mit ChatGPT verbunden.</p>$back</body></html>"
                 val body = html.toByteArray()
                 val head = if (returnUrl != null) "HTTP/1.1 302 Found\r\nLocation: $returnUrl\r\n" else "HTTP/1.1 200 OK\r\n"
                 out.write((head + "Content-Type: text/html; charset=utf-8\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray())
@@ -390,7 +390,7 @@ class ChatGptAuth(
     private fun random(bytes: Int) = b64UrlEncode(ByteArray(bytes).also { SecureRandom().nextBytes(it) })
 
     companion object {
-        const val APP_NAME = "Portiva – PowerIPTV"
+        const val APP_NAME = "PowerIPTV"
         const val ISSUER = "https://auth.openai.com"
         const val AUTHORIZE = "https://auth.openai.com/api/accounts/authorize"
         const val TOKEN = "https://auth.openai.com/api/accounts/oauth/token"

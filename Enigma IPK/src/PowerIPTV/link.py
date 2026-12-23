@@ -397,11 +397,11 @@ def start(session):
 def status_text():
     """Kurzer Hinweis fuer die Oberflaeche: unter welcher Adresse der Receiver erreichbar ist."""
     if not _state["started"]:
-        return "Portiva Link: nicht gestartet"
+        return "PowerIPTV Link: nicht gestartet"
     if not _state["port"]:
-        return "Portiva Link: Empfang nicht möglich (Port %d belegt)" % LINK_PORT
+        return "PowerIPTV Link: Empfang nicht möglich (Port %d belegt)" % LINK_PORT
     ip = local_ip() or "kein Netzwerk"
-    return "Portiva Link: %s%s" % (ip, "" if _state["port"] == LINK_PORT else ":%d" % _state["port"])
+    return "PowerIPTV Link: %s%s" % (ip, "" if _state["port"] == LINK_PORT else ":%d" % _state["port"])
 
 
 def on_play(p):
@@ -410,7 +410,7 @@ def on_play(p):
     if not session or not p.get("url"):
         return False
     from .player import PortivaPlayer, DirectSource
-    item = {"kind": "live" if p.get("live") else "movie", "id": p["url"], "name": p.get("title") or "Portiva", "url": p["url"], "logo": p.get("logo")}
+    item = {"kind": "live" if p.get("live") else "movie", "id": p["url"], "name": p.get("title") or "PowerIPTV", "url": p["url"], "logo": p.get("logo")}
     start_at = int((p.get("positionMs") or 0) / 1000)
     try:
         from Tools.Notifications import AddPopup
@@ -467,7 +467,7 @@ def _http(method, host, port_, path, body=None, timeout=1.5):
 
 
 def discover(timeout=1.8):
-    """Andere Portiva-Geraete im Heimnetz: UDP-Rundruf + direkte Suche im eigenen /24-Netz."""
+    """Andere PowerIPTV-Geraete im Heimnetz: UDP-Rundruf + direkte Suche im eigenen /24-Netz."""
     found = {}
     me = local_ip()
     lock = threading.Lock()
@@ -533,5 +533,5 @@ def send_play(dev, title, url, live, position_s=0, duration_s=0, logo=None):
         return None if code < 300 else "Fehler %d" % code
     except Exception as e:
         if "409" in str(e):
-            return "Portiva ist auf dem anderen Gerät nicht geöffnet"
+            return "PowerIPTV ist auf dem anderen Gerät nicht geöffnet"
         return "Gerät nicht erreichbar"

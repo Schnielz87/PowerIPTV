@@ -69,7 +69,7 @@ private fun rememberQrScanner(onResult: (String?) -> Unit): () -> Unit {
         launcher.launch(
             ScanOptions()
                 .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt("Portiva-QR-Code ins Bild halten")
+                .setPrompt("PowerIPTV-QR-Code ins Bild halten")
                 .setBeepEnabled(false)
                 .setOrientationLocked(false),
         )
@@ -144,7 +144,7 @@ fun AccountQrDialog(container: AppContainer, profile: Profile, onDismiss: () -> 
                 com.poweriptv.app.util.DiagLog.log("Link", "Zugang senden an ${target.host}:${target.port} (Handy $own): ${err ?: "ok"}")
                 android.widget.Toast.makeText(ctx, err ?: "Zugang übertragen", android.widget.Toast.LENGTH_LONG).show()
             } else if (err == null) {
-                status = "Der Fernseher holt den Zugang jetzt ab … Portiva hier geöffnet lassen."
+                status = "Der Fernseher holt den Zugang jetzt ab … PowerIPTV hier geöffnet lassen."
             }
         }
     }
@@ -227,7 +227,7 @@ fun AddAccountChooser(
         when {
             a != null -> onImported(container.importAccount(a))
             LinkCodes.parsePairQr(text) != null -> error = "Das ist ein Empfangs-Code. Zum Senden am Handy beim gewünschten Zugang auf das QR-Symbol tippen → „An TV-Stick / Fernseher senden“."
-            else -> error = "Kein Portiva-QR-Code erkannt."
+            else -> error = "Kein PowerIPTV-QR-Code erkannt."
         }
     }
     if (receive) {
@@ -288,7 +288,7 @@ fun ReceiveAccountDialog(container: AppContainer, onReceived: (Profile) -> Unit,
     QrDialog(
         title = "Zugang empfangen",
         text = LinkCodes.pairQr(ip, container.link.port, code),
-        hint = "Am Handy in Portiva: Benutzer wechseln → beim gewünschten Zugang auf das QR-Symbol tippen → " +
+        hint = "Am Handy in PowerIPTV: Benutzer wechseln → beim gewünschten Zugang auf das QR-Symbol tippen → " +
             "„An TV-Stick / Fernseher senden“ → diesen Code scannen. Beide Geräte im selben WLAN.",
         onDismiss = onDismiss,
         closeModifier = Modifier.tvFocus(CircleShape, 1.15f),

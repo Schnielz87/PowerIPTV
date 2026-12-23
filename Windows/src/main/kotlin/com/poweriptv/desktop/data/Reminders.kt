@@ -60,7 +60,7 @@ object DesktopNotifier {
             if (!SystemTray.isSupported()) return@runCatching null
             val img = AppDirs::class.java.getResource("/tray_icon.png")?.let { Toolkit.getDefaultToolkit().getImage(it) }
                 ?: return@runCatching null
-            TrayIcon(img, "Portiva – PowerIPTV").apply { isImageAutoSize = true }.also { SystemTray.getSystemTray().add(it) }
+            TrayIcon(img, "PowerIPTV").apply { isImageAutoSize = true }.also { SystemTray.getSystemTray().add(it) }
         }.getOrNull()
     }
 

@@ -18,7 +18,7 @@ struct ProfilesView: View {
             if app.profiles.isEmpty {
                 VStack(spacing: 10) {
                     Image("Logo").resizable().scaledToFit().frame(width: 90, height: 90)
-                    Text("Willkommen bei Portiva – PowerIPTV").font(.title3.bold())
+                    Text("Willkommen bei PowerIPTV").font(.title3.bold())
                     Text("Füge deinen ersten Zugang hinzu – per Xtream Codes, M3U-Link oder ganz bequem per QR-Code von deinem anderen Gerät.")
                         .font(.subheadline).foregroundColor(.secondary).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
@@ -71,7 +71,7 @@ struct ProfilesView: View {
                     app.show("Zugang „\(p.name)“ übernommen")
                 } else if LinkCodes.parsePair(text) != nil {
                     app.show("Das ist ein Empfangs-Code – zum Senden beim Zugang auf das QR-Symbol tippen")
-                } else { app.show("Kein Portiva-QR-Code erkannt") }
+                } else { app.show("Kein PowerIPTV-QR-Code erkannt") }
             }
         }
         .alert("Zugang löschen?", isPresented: Binding(get: { deleteAsk != nil }, set: { if !$0 { deleteAsk = nil } })) {
@@ -88,7 +88,7 @@ struct ScanSheet: View {
     var body: some View {
         NavigationStack {
             QRScannerView(onCode: onCode).ignoresSafeArea()
-                .navigationTitle("Portiva-QR-Code scannen").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle("PowerIPTV-QR-Code scannen").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Abbrechen") { dismiss() } }
         }
     }
@@ -111,7 +111,7 @@ struct AccountQRSheet: View {
         Task {
             let err = await app.link.sendAccount(target, profile)
             if target.port > 0 { status = err ?? "✓ „\(profile.name)“ wurde übertragen" }
-            else if err == nil { status = "Der Fernseher holt den Zugang jetzt ab … Portiva hier geöffnet lassen." }
+            else if err == nil { status = "Der Fernseher holt den Zugang jetzt ab … PowerIPTV hier geöffnet lassen." }
         }
     }
 
@@ -170,7 +170,7 @@ struct ReceiveAccountSheet: View {
             VStack(spacing: 18) {
                 if let ip, app.link.port > 0 {
                     QRCodeImage(text: LinkCodes.pairQr(ip: ip, port: app.link.port, code: code)).frame(maxWidth: 300)
-                    Text("Am anderen Gerät in Portiva: Benutzer wechseln → beim gewünschten Zugang auf das QR-Symbol tippen → „An TV-Stick / Fernseher senden“ → diesen Code scannen.")
+                    Text("Am anderen Gerät in PowerIPTV: Benutzer wechseln → beim gewünschten Zugang auf das QR-Symbol tippen → „An TV-Stick / Fernseher senden“ → diesen Code scannen.")
                         .font(.footnote).foregroundColor(.secondary).multilineTextAlignment(.center)
                     HStack { ProgressView(); Text("Warte auf Zugang …  Code \(code)").bold() }
                 } else {

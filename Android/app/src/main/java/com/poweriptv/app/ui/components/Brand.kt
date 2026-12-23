@@ -59,7 +59,7 @@ fun HomeLogoButton(size: androidx.compose.ui.unit.Dp = 34.dp) {
 @Composable
 fun PortivaLogo(modifier: Modifier = Modifier) {
     // Gleiches Logo wie das App-Icon (Film-Hintergrund + Portiva-P)
-    Image(painterResource(R.drawable.app_logo), contentDescription = "Portiva", modifier = modifier)
+    Image(painterResource(R.drawable.app_logo), contentDescription = "PowerIPTV", modifier = modifier)
 }
 
 /** Schriftzug im Portiva-Stil: "PORTIVA" + "PowerIPTV" (statt "Portable KI-Mitarbeiter-Plattform"). */

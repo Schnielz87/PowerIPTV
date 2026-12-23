@@ -77,7 +77,7 @@ export function profileEdit(params = {}) {
     params.first ? null : button('Abbrechen', () => back()));
   const list = h('div.list.scroll-y', null,
     h('div.form', { style: { padding: 0 } },
-      params.first ? h('p.dialog-text', null, 'Willkommen bei Portiva! Richte deinen IPTV-Zugang ein – am schnellsten vom Handy per QR-Code.\nOder manuell: OK auf einem Feld öffnet die Tastatur des Fernsehers.') : null,
+      params.first ? h('p.dialog-text', null, 'Willkommen bei PowerIPTV! Richte deinen IPTV-Zugang ein – am schnellsten vom Handy per QR-Code.\nOder manuell: OK auf einem Feld öffnet die Tastatur des Fernsehers.') : null,
       params.profile ? null : h('div.buttons', null, button('📱 Vom Handy empfangen (QR-Code)', () => receiveAccount(), '.primary')),
       h('div.type-toggle', null, xtBtn, m3uBtn),
       name.el, xtFields, m3uFields, status, buttons));

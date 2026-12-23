@@ -461,7 +461,7 @@ ${msg?.let { "<p>${htmlEscape(it)}</p>" } ?: ""}
             method == "POST" && path == "/portiva/play" -> {
                 val p = runCatching { json.decodeFromString<LinkPlay>(body) }.getOrNull()
                 if (p == null || !LinkSecurity.validPlay(p)) return 400 to """{"ok":false,"error":"Ungueltige Adresse"}"""
-                if (onPlay(p)) 200 to """{"ok":true}""" else 409 to """{"ok":false,"error":"Portiva ist auf dem Geraet nicht geoeffnet"}"""
+                if (onPlay(p)) 200 to """{"ok":true}""" else 409 to """{"ok":false,"error":"PowerIPTV ist auf dem Geraet nicht geoeffnet"}"""
             }
             method == "POST" && path == "/portiva/pair" -> {
                 val p = runCatching { json.decodeFromString<LinkPair>(body) }.getOrNull()
@@ -607,7 +607,7 @@ object LinkClient {
         val code = c.responseCode
         val text = runCatching { (if (code < 300) c.inputStream else c.errorStream)?.bufferedReader()?.readText() }.getOrNull().orEmpty()
         c.disconnect()
-        if (code == 404) SyncReply(false, name = d.name, error = "Portiva auf „${d.name}“ ist zu alt – bitte dort aktualisieren")
+        if (code == 404) SyncReply(false, name = d.name, error = "PowerIPTV auf „${d.name}“ ist zu alt – bitte dort aktualisieren")
         else runCatching { json.decodeFromString<SyncReply>(text) }.getOrNull() ?: SyncReply(false, name = d.name, error = "Fehler $code")
     } catch (e: Exception) {
         SyncReply(false, name = d.name, error = "„${d.name}“ nicht erreichbar")
@@ -626,11 +626,11 @@ object LinkClient {
         when {
             code in 200..299 -> null
             code == 403 -> "Der Code passt nicht mehr – bitte am anderen Gerät neu anzeigen lassen"
-            code == 409 -> "Portiva ist auf dem anderen Gerät nicht geöffnet"
+            code == 409 -> "PowerIPTV ist auf dem anderen Gerät nicht geöffnet"
             else -> Regex("\"error\":\"([^\"]+)\"").find(text)?.groupValues?.get(1) ?: "Fehler $code"
         }
     } catch (e: Exception) {
-        "Gerät nicht erreichbar (gleiches WLAN? Portiva dort geöffnet?)"
+        "Gerät nicht erreichbar (gleiches WLAN? PowerIPTV dort geöffnet?)"
     }
 
     private fun broadcastOf(ip: String): InetAddress? = runCatching {

@@ -241,7 +241,7 @@ struct FavoritesView: View {
                 } label: { Label(syncing ? "Synchronisiere …" : "Synchronisieren", systemImage: "arrow.triangle.2.circlepath") }
                 .disabled(syncing)
             } footer: {
-                Text("Favoriten, eigene Listen und „Weiterschauen“ mit allen Geräten im Heimnetz abgleichen, auf denen derselbe Zugang eingerichtet und Portiva geöffnet ist.")
+                Text("Favoriten, eigene Listen und „Weiterschauen“ mit allen Geräten im Heimnetz abgleichen, auf denen derselbe Zugang eingerichtet und PowerIPTV geöffnet ist.")
             }
             if let lib = app.library {
                 ForEach(ContentType.allCases, id: \.self) { t in
@@ -410,7 +410,7 @@ struct SettingsView: View {
                 Button("Playlist neu laden") { app.source?.clearCache(); app.show("Wird beim nächsten Öffnen neu geladen") }
             }
             Section("Zugänge") { NavigationLink("Zugänge verwalten", value: Route.profiles) }
-            Section("Über Portiva") {
+            Section("Über PowerIPTV") {
                 HStack { Text("Version"); Spacer(); Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-").foregroundColor(.secondary) }
                 NavigationLink("Update", value: Route.update)
             }
@@ -438,7 +438,7 @@ struct UpdateView: View {
             if let l = latest {
                 if newer(l, current) {
                     Text("Neue Version \(l) verfügbar.").foregroundColor(Brand.cyan)
-                    Text("iPhone/iPad: In den GitHub-Releases „Portiva-iOS-….ipa“ laden und wie bei der Erstinstallation (z.B. mit Sideloadly oder AltStore) aufspielen. Zugänge und Favoriten bleiben erhalten.").font(.footnote)
+                    Text("iPhone/iPad: In den GitHub-Releases „PowerIPTV-iOS-….ipa“ laden und wie bei der Erstinstallation (z.B. mit Sideloadly oder AltStore) aufspielen. Zugänge und Favoriten bleiben erhalten.").font(.footnote)
                     Link("Releases öffnen", destination: URL(string: "https://github.com/Schnielz87/PowerIPTV/releases/latest")!)
                 } else { Text("✓ Du hast die neueste Version.").foregroundColor(.green) }
             }

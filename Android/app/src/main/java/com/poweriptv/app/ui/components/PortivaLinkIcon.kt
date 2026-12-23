@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 object PortivaLinkIcon {
     /** Kurze Erklaerung fuer das i-Symbol im Senden-Fenster. */
     const val INFO =
-        "Portiva Link schickt den laufenden Film oder Sender an ein anderes Portiva-Gerät im selben Netz " +
+        "PowerIPTV Link schickt den laufenden Film oder Sender an ein anderes PowerIPTV-Gerät im selben Netz " +
             "(TV-Stick, Handy, Tablet, PC oder Receiver). Dort läuft er an derselben Stelle weiter, hier wird gestoppt."
 
     val vector: ImageVector by lazy {

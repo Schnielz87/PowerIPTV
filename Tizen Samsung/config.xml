@@ -10,8 +10,8 @@
     <tizen:profile name="tv"/>
     <content src="index.html"/>
     <icon src="icon.png"/>
-    <name>Portiva</name>
-    <description>Portiva – PowerIPTV: Live TV, Filme und Serien (Xtream Codes / M3U)</description>
+    <name>PowerIPTV</name>
+    <description>PowerIPTV: Live TV, Filme und Serien (Xtream Codes / M3U)</description>
     <author>Portiva</author>
     <feature name="http://tizen.org/feature/screen.size.all"/>
 

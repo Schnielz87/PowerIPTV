@@ -83,7 +83,7 @@ export default function playerScreen(params) {
     btnRow.appendChild(button('⚙ Einstellungen', openSettings));
     btnRow.appendChild(button(lib.isFavorite(cur.item) ? '❤' : '♡', toggleFavorite));
     // Portiva Link: auf TV-Stick, Tablet oder PC an derselben Stelle weiterschauen
-    btnRow.appendChild(button(h('span.link-btn', null, h('img.link-ico', { src: PORTIVA_LINK_ICON }), ' Portiva Link'), () => sendToDevice({
+    btnRow.appendChild(button(h('span.link-btn', null, h('img.link-ico', { src: PORTIVA_LINK_ICON }), ' PowerIPTV Link'), () => sendToDevice({
       title: titleEl.textContent, url: urlFor(), live: isLive(),
       positionMs: isLive() ? 0 : Math.floor(p.state.time || 0), durationMs: Math.floor(p.state.duration || 0), logo: cur.item.logo || null,
     }, () => { saveNow(); back(); })));

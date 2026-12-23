@@ -191,7 +191,7 @@ export function askPin(onOk, title = 'Kindersicherung') {
 
 function confirmExit() {
   dialog({
-    title: 'Portiva beenden?',
+    title: 'PowerIPTV beenden?',
     buttons: [
       { label: 'Beenden', primary: true, onClick: exitApp },
       { label: 'Abbrechen' },

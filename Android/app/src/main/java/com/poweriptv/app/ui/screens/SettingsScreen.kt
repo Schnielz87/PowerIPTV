@@ -607,7 +607,7 @@ private fun ChatGptLoginSection(container: AppContainer) {
             if (hasBrowser) {
                 androidx.compose.material3.Button(onClick = { gpt.signIn() }, modifier = Modifier.fillMaxWidth()) { Text("Mit ChatGPT anmelden") }
                 Text(
-                    "Nutzt dein ChatGPT-Abo (Plus oder Pro) – kein API-Schluessel noetig. Die Anmeldung oeffnet sich im Browser, danach geht es automatisch zurueck zu Portiva.",
+                    "Nutzt dein ChatGPT-Abo (Plus oder Pro) – kein API-Schluessel noetig. Die Anmeldung oeffnet sich im Browser, danach geht es automatisch zurueck zu PowerIPTV.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {

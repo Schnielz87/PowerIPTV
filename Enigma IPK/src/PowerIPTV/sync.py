@@ -344,7 +344,7 @@ def sync_all(profile):
         return "Für diesen Zugang ist kein Abgleich möglich."
     devices = discover()
     if not devices:
-        return "Kein anderes Gerät mit Portiva gefunden.\nIm gleichen Heimnetz? Portiva dort geöffnet?"
+        return "Kein anderes Gerät mit PowerIPTV gefunden.\nIm gleichen Heimnetz? PowerIPTV dort geöffnet?"
     account = account_key(profile)
     me = store.settings().get("device_name") or "Enigma2-Receiver"
     done, failed, added, removed = [], [], 0, 0
@@ -365,7 +365,7 @@ def sync_all(profile):
         elif isinstance(reply, dict) and reply.get("unknown"):
             continue
         elif code == 404:
-            failed.append("Portiva auf „%s“ ist zu alt – bitte dort aktualisieren" % dname)
+            failed.append("PowerIPTV auf „%s“ ist zu alt – bitte dort aktualisieren" % dname)
         elif code == 0:
             failed.append("„%s“ nicht erreichbar" % dname)
         else:
@@ -374,7 +374,7 @@ def sync_all(profile):
         msg = "Synchronisiert mit %s.\n" % ", ".join(done)
         msg += ("%d neu oder aktualisiert, %d entfernt." % (added, removed)) if (added or removed) else "Alles war schon aktuell."
     else:
-        msg = "Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und Portiva geöffnet sein."
+        msg = "Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und PowerIPTV geöffnet sein."
     if failed:
         msg += "\n\nNicht geklappt: " + "; ".join(failed)
     return native(msg)

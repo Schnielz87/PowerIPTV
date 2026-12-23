@@ -129,7 +129,7 @@ export default function epg() {
       return;
     }
     const on = reminders.toggle(app.profile.id, it, p.title, p.start);
-    toast(on ? `🔔 Erinnerung um ${clock(p.start)} (Portiva muss geöffnet sein)` : 'Erinnerung gelöscht');
+    toast(on ? `🔔 Erinnerung um ${clock(p.start)} (PowerIPTV muss geöffnet sein)` : 'Erinnerung gelöscht');
     const s = selected; selected = null;
     const row = Array.prototype.find.call(chBox.querySelectorAll('.epg-ch'), (r) => r._item === s);
     if (row) { selected = s; loadProgramme(s, row).then(() => {

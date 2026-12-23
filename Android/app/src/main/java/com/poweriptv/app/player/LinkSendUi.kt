@@ -86,9 +86,9 @@ fun SendToDeviceDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(com.poweriptv.app.ui.components.PortivaLinkIcon.vector, null, tint = Color.Unspecified, modifier = Modifier.size(34.dp))
                     Spacer(Modifier.width(10.dp))
-                    Text("Portiva Link", modifier = Modifier.weight(1f))
+                    Text("PowerIPTV Link", modifier = Modifier.weight(1f))
                     IconButton(onClick = { showInfo = !showInfo }, modifier = Modifier.tvFocus(androidx.compose.foundation.shape.CircleShape)) {
-                        Icon(Icons.Filled.Info, "Was ist Portiva Link?", tint = if (showInfo) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                        Icon(Icons.Filled.Info, "Was ist PowerIPTV Link?", tint = if (showInfo) MaterialTheme.colorScheme.primary else LocalContentColor.current)
                     }
                 }
                 if (showInfo) Text(
@@ -106,10 +106,10 @@ fun SendToDeviceDialog(
                     list == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(10.dp))
-                        Text("Suche Portiva-Geräte im Heimnetz …")
+                        Text("Suche PowerIPTV-Geräte im Heimnetz …")
                     }
                     list.isEmpty() -> Text(
-                        "Kein Gerät gefunden. Portiva muss auf dem anderen Gerät geöffnet sein und im selben Netz hängen " +
+                        "Kein Gerät gefunden. PowerIPTV muss auf dem anderen Gerät geöffnet sein und im selben Netz hängen " +
                             "(WLAN, LAN-Kabel oder Hotspot dieses Handys). Sonst unten die IP-Adresse des Geräts eingeben.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -161,7 +161,7 @@ fun SendToDeviceDialog(
                         scope.launch {
                             val d = withContext(Dispatchers.IO) { LinkClient.probe(manualIp) }
                             busy = false
-                            if (d == null) status = "Unter $manualIp antwortet kein Portiva-Gerät. Ist Portiva dort installiert und das Gerät eingeschaltet?"
+                            if (d == null) status = "Unter $manualIp antwortet kein PowerIPTV-Gerät. Ist PowerIPTV dort installiert und das Gerät eingeschaltet?"
                             else {
                                 container.settings.addLinkHost(manualIp.trim())
                                 devices = (devices.orEmpty().filter { it.host != d.host } + d)

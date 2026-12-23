@@ -143,7 +143,7 @@ fun HomeScreen(
         if (!hide) androidx.compose.material3.AlertDialog(
             onDismissRequest = { container.updates.dismiss(r.build); hide = true },
             title = { Text("Neue Version ${r.tag}") },
-            text = { Text("Eine neue Version von Portiva – PowerIPTV ist verfügbar. Jetzt herunterladen und installieren? Zugänge und Einstellungen bleiben erhalten.") },
+            text = { Text("Eine neue Version von PowerIPTV ist verfügbar. Jetzt herunterladen und installieren? Zugänge und Einstellungen bleiben erhalten.") },
             confirmButton = { androidx.compose.material3.TextButton(onClick = { hide = true; onUpdate() }) { Text("Ansehen") } },
             dismissButton = { androidx.compose.material3.TextButton(onClick = { container.updates.dismiss(r.build); hide = true }) { Text("Später") } },
         )

@@ -25,7 +25,7 @@ object DiagLog {
         file = f
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
         val kind = if (DeviceInfo.isFireTv(context)) "Fire TV" else if (DeviceInfo.isTv(context)) "TV" else "Handy/Tablet"
-        header = "Portiva $version · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · $kind"
+        header = "PowerIPTV $version · ${Build.MANUFACTURER} ${Build.MODEL} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · $kind"
         synchronized(lines) {
             runCatching { if (f.exists()) f.readLines().takeLast(MAX).forEach { lines.addLast(it) } }
         }

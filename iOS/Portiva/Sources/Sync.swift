@@ -365,7 +365,7 @@ extension AppState {
         guard SyncCore.canSync(p) else { return "Mit einer lokalen M3U-Datei ist kein Abgleich möglich." }
         progress("Suche Geräte im Heimnetz …")
         let devices = await LinkService.discover()
-        if devices.isEmpty { return "Kein anderes Gerät mit Portiva gefunden.\nIm gleichen WLAN? Portiva dort geöffnet?" }
+        if devices.isEmpty { return "Kein anderes Gerät mit PowerIPTV gefunden.\nIm gleichen WLAN? PowerIPTV dort geöffnet?" }
         var done: [String] = [], failed: [String] = []
         var added = 0, removed = 0
         for d in devices {
@@ -384,7 +384,7 @@ extension AppState {
             }
         }
         var msg = done.isEmpty
-            ? "Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und Portiva geöffnet sein."
+            ? "Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und PowerIPTV geöffnet sein."
             : "Synchronisiert mit \(done.joined(separator: ", ")).\n" + (added == 0 && removed == 0 ? "Alles war schon aktuell." : "\(added) neu oder aktualisiert, \(removed) entfernt.")
         if !failed.isEmpty { msg += "\n\nNicht geklappt: \(failed.joined(separator: "; "))" }
         return msg
@@ -401,7 +401,7 @@ extension LinkService {
         guard let res = try? await URLSession.shared.data(for: r), let code = (res.1 as? HTTPURLResponse)?.statusCode else {
             return SyncReply(ok: false, name: d.name, error: "„\(d.name)“ nicht erreichbar")
         }
-        if code == 404 { return SyncReply(ok: false, name: d.name, error: "Portiva auf „\(d.name)“ ist zu alt – bitte dort aktualisieren") }
+        if code == 404 { return SyncReply(ok: false, name: d.name, error: "PowerIPTV auf „\(d.name)“ ist zu alt – bitte dort aktualisieren") }
         return (try? JSONDecoder().decode(SyncReply.self, from: res.0)) ?? SyncReply(ok: false, name: d.name, error: "Fehler \(code)")
     }
 }

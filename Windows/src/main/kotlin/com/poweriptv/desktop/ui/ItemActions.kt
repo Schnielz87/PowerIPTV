@@ -51,7 +51,7 @@ fun AppState.itemMenu(item: ContentItem, extra: List<MenuAction> = emptyList()):
 
 private fun shareText(item: ContentItem): String {
     val kind = when (item.type) { ContentType.LIVE -> "Live-Sender"; ContentType.MOVIE -> "Film"; ContentType.SERIES -> "Serie" }
-    return "Schau mal: ${item.name}" + (item.year?.let { " ($it)" } ?: "") + " – $kind in Portiva PowerIPTV"
+    return "Schau mal: ${item.name}" + (item.year?.let { " ($it)" } ?: "") + " – $kind in PowerIPTV"
 }
 
 fun shareWhatsApp(item: ContentItem) = openUrl("https://wa.me/?text=" + URLEncoder.encode(shareText(item), "UTF-8").replace("+", "%20"))

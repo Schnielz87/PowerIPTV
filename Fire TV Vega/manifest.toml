@@ -3,7 +3,7 @@ schema-version = 1
 # Portiva – PowerIPTV fuer Fire TV mit Vega OS (neue Amazon-Sticks ohne Android).
 # Oberflaeche = gleiche TV-Oberflaeche wie Samsung (Tizen Samsung/), Video = Hardware-Player von Vega.
 [package]
-title = "Portiva"
+title = "PowerIPTV"
 version = "1.1.0"
 id = "app.portiva.firetv"
 icon = "@image/icon.png"

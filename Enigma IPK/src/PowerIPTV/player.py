@@ -441,7 +441,7 @@ class PortivaPlayer(MoviePlayer):
     # ---------- Portiva Link: an anderes Geraet senden ----------
     def p_send(self):
         from . import link
-        self["p_hint"].setText("Suche Portiva-Geräte im Heimnetz …")
+        self["p_hint"].setText("Suche PowerIPTV-Geräte im Heimnetz …")
         try:
             self.doShow()
         except Exception:
@@ -450,7 +450,7 @@ class PortivaPlayer(MoviePlayer):
         def found(devs):
             self.p_refresh_hint()
             if not devs:
-                self.session.open(MessageBox, "Kein Portiva-Gerät gefunden.\nPortiva muss auf dem anderen Gerät geöffnet sein (gleiches Heimnetz).",
+                self.session.open(MessageBox, "Kein PowerIPTV-Gerät gefunden.\nPowerIPTV muss auf dem anderen Gerät geöffnet sein (gleiches Heimnetz).",
                                   MessageBox.TYPE_INFO, timeout=8)
                 return
 

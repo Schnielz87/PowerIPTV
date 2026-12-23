@@ -22,7 +22,7 @@ object DiagLog {
         file = f
         val os = "${System.getProperty("os.name")} ${System.getProperty("os.version")}"
         val ram = Runtime.getRuntime().maxMemory() / 1024 / 1024
-        header = "Portiva $version · $os · Java ${System.getProperty("java.version")} · ${Runtime.getRuntime().availableProcessors()} Kerne, $ram MB · Windows-PC"
+        header = "PowerIPTV $version · $os · Java ${System.getProperty("java.version")} · ${Runtime.getRuntime().availableProcessors()} Kerne, $ram MB · Windows-PC"
         synchronized(lines) {
             runCatching { if (f.exists()) f.readLines().takeLast(MAX).forEach { lines.addLast(it) } }
         }

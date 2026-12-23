@@ -61,7 +61,7 @@ import com.poweriptv.app.data.ContentType
 @Suppress("DEPRECATION")
 @Composable
 fun PortivaLogo(modifier: Modifier = Modifier) {
-    Image(painterResource("app_logo.xml"), contentDescription = "Portiva", modifier = modifier)
+    Image(painterResource("app_logo.xml"), contentDescription = "PowerIPTV", modifier = modifier)
 }
 
 /** Schriftzug "PORTIVA" + "PowerIPTV" wie in der Android-App. */

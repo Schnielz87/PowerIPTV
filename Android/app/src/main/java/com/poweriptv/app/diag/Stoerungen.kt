@@ -269,7 +269,7 @@ object Stoerungen {
 
     /** Kurze Zusammenfassung: Ursachen mit Anzahl, haeufigste Sender. */
     fun summary(list: List<Stoerung>): String {
-        if (list.isEmpty()) return "Bisher keine Störungen erkannt. Sobald Live-TV oder ein Film hängt oder abbricht, prüft Portiva selbst, woran es liegt."
+        if (list.isEmpty()) return "Bisher keine Störungen erkannt. Sobald Live-TV oder ein Film hängt oder abbricht, prüft PowerIPTV selbst, woran es liegt."
         val sb = StringBuilder()
         sb.append("${list.size} Störung(en) seit ${time.format(Date(list.first().at))}\n\n")
         list.groupingBy { it.cause }.eachCount().entries.sortedByDescending { it.value }.forEach { (c, n) ->
@@ -298,7 +298,7 @@ object Stoerungen {
     fun report(ctx: Context, version: String): String {
         val list = list(ctx)
         val sb = StringBuilder()
-        sb.append("Störungsbericht – Portiva PowerIPTV $version\n")
+        sb.append("Störungsbericht – PowerIPTV $version\n")
         sb.append("Erstellt: ${time.format(Date())}\n")
         sb.append("Gerät: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n")
         sb.append("Bei jeder Störung hat die App sofort geprüft: Internet allgemein (neutraler Test), Internet-Geschwindigkeit, " +

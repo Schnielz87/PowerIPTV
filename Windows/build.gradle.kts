@@ -79,7 +79,7 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Portiva"
             packageVersion = "1.1.$buildNumber"
-            description = "Portiva – PowerIPTV"
+            description = "PowerIPTV"
             vendor = "Portiva"
             copyright = "Portiva – PowerIPTV"
             // VLC (libvlc.dll + plugins) wird im CI nach build/vlc-resources geladen und mitgeliefert

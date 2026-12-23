@@ -1012,7 +1012,7 @@ private fun RecordDialog(app: AppState, req: PlayRequest, onDismiss: () -> Unit,
                 listOf(30, 60, 90, 120, 180).forEach { m ->
                     OutlinedButton(onClick = { onDone(app.recordings.recordNow(cur?.title ?: req.item.name, req.item.name, req.url, m, req.item.logo)) }) { Text("$m Minuten") }
                 }
-                Text("Aufnahmen laufen weiter, auch wenn du den Player schließt (Portiva muss geöffnet bleiben). Jede Aufnahme belegt eine Verbindung deines Zugangs.", style = MaterialTheme.typography.bodySmall)
+                Text("Aufnahmen laufen weiter, auch wenn du den Player schließt (PowerIPTV muss geöffnet bleiben). Jede Aufnahme belegt eine Verbindung deines Zugangs.", style = MaterialTheme.typography.bodySmall)
             }
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text("Abbrechen") } },
@@ -1036,19 +1036,19 @@ private fun LinkSendMenu(app: AppState, req: PlayRequest, ctl: PlayerController,
     var manualIp by remember { mutableStateOf("") }
     var manualMsg by remember { mutableStateOf<String?>(null) }
     Box {
-        RoundIcon(com.poweriptv.app.ui.components.PortivaLinkIcon.vector, "Portiva Link – an Gerät senden", tint = Color.Unspecified) { open = true }
+        RoundIcon(com.poweriptv.app.ui.components.PortivaLinkIcon.vector, "PowerIPTV Link – an Gerät senden", tint = Color.Unspecified) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            MenuHeader(Icons.Filled.ConnectedTv, "Portiva Link – an Gerät senden")
+            MenuHeader(Icons.Filled.ConnectedTv, "PowerIPTV Link – an Gerät senden")
             // i: kurze Erklaerung
             var info by remember { mutableStateOf(false) }
             DropdownMenuItem(
-                text = { Text(if (info) com.poweriptv.app.ui.components.PortivaLinkIcon.INFO else "ⓘ Was ist Portiva Link?", style = MaterialTheme.typography.bodySmall) },
+                text = { Text(if (info) com.poweriptv.app.ui.components.PortivaLinkIcon.INFO else "ⓘ Was ist PowerIPTV Link?", style = MaterialTheme.typography.bodySmall) },
                 onClick = { info = !info },
             )
             val list = devices
             when {
-                list == null -> DropdownMenuItem(text = { Text("Suche Portiva-Geräte im Heimnetz …") }, onClick = {}, enabled = false)
-                list.isEmpty() -> DropdownMenuItem(text = { Text("Kein Gerät gefunden – Portiva dort öffnen (gleiches Heimnetz, WLAN oder LAN-Kabel)") }, onClick = {}, enabled = false)
+                list == null -> DropdownMenuItem(text = { Text("Suche PowerIPTV-Geräte im Heimnetz …") }, onClick = {}, enabled = false)
+                list.isEmpty() -> DropdownMenuItem(text = { Text("Kein Gerät gefunden – PowerIPTV dort öffnen (gleiches Heimnetz, WLAN oder LAN-Kabel)") }, onClick = {}, enabled = false)
                 else -> list.forEach { d ->
                     DropdownMenuItem(text = { Text(d.name) }, onClick = {
                         open = false
@@ -1074,7 +1074,7 @@ private fun LinkSendMenu(app: AppState, req: PlayRequest, ctl: PlayerController,
                     manualMsg = "Verbinde mit $ip …"
                     scope.launch {
                         val d = withContext(Dispatchers.IO) { com.poweriptv.app.link.LinkClient.probe(ip) }
-                        if (d == null) manualMsg = "Unter $ip antwortet kein Portiva-Gerät"
+                        if (d == null) manualMsg = "Unter $ip antwortet kein PowerIPTV-Gerät"
                         else {
                             app.settings.update { s -> s.copy(linkHosts = (listOf(ip) + s.linkHosts.filter { it != ip }).take(6)) }
                             devices = devices.orEmpty().filter { it.host != d.host } + d

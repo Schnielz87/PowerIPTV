@@ -201,7 +201,7 @@ fun DetailScreen(app: AppState, item: ContentItem) {
                     plot?.let { Text(it, style = MaterialTheme.typography.bodyLarge, lineHeight = 24.sp) }
                     if (!app.ageRatings.hasApiKey() && com.poweriptv.app.data.AgeRatingRepository.looksEnglish(plot)) {
                         Text(
-                            "Die Beschreibung kommt so (englisch) vom Anbieter. Mit einem kostenlosen TMDB-Schlüssel (Einstellungen) zeigt Portiva sie auf Deutsch an.",
+                            "Die Beschreibung kommt so (englisch) vom Anbieter. Mit einem kostenlosen TMDB-Schlüssel (Einstellungen) zeigt PowerIPTV sie auf Deutsch an.",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

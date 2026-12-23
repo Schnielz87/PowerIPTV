@@ -159,7 +159,7 @@ fun ProfilesScreen(app: AppState) {
         com.poweriptv.app.ui.components.QrDialog(
             title = p.name,
             text = com.poweriptv.app.link.LinkCodes.accountQr(com.poweriptv.app.link.LinkCodes.toAccount(p)),
-            hint = "Am Handy/Tablet in Portiva: Benutzer wechseln → Neuer Zugang → „QR-Code scannen“. Nur dir selbst zeigen – der Code enthält die Zugangsdaten.",
+            hint = "Am Handy/Tablet in PowerIPTV: Benutzer wechseln → Neuer Zugang → „QR-Code scannen“. Nur dir selbst zeigen – der Code enthält die Zugangsdaten.",
             onDismiss = { qrFor = null },
             closeModifier = Modifier.handCursor(),
         ) { SendToReceiverByCode(app, p) }
@@ -208,7 +208,7 @@ private fun ReceiveAccountDialog(app: AppState, onDismiss: () -> Unit, onReceive
     com.poweriptv.app.ui.components.QrDialog(
         title = "Zugang empfangen",
         text = com.poweriptv.app.link.LinkCodes.pairQr(ip, app.link.port, code),
-        hint = "Am Handy in Portiva: Benutzer wechseln → beim gewünschten Zugang auf das QR-Symbol tippen → „An TV-Stick / Fernseher senden“ → diesen Code scannen. " +
+        hint = "Am Handy in PowerIPTV: Benutzer wechseln → beim gewünschten Zugang auf das QR-Symbol tippen → „An TV-Stick / Fernseher senden“ → diesen Code scannen. " +
             "Fragt die Windows-Firewall, bitte „Zulassen“ wählen.",
         onDismiss = onDismiss,
         closeModifier = Modifier.handCursor(),

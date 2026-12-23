@@ -378,12 +378,12 @@ final class LinkService: ObservableObject {
         var r = URLRequest(url: url); r.httpMethod = "POST"; r.httpBody = body; r.timeoutInterval = 8
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         guard let res = try? await URLSession.shared.data(for: r), let code = (res.1 as? HTTPURLResponse)?.statusCode else {
-            return "Gerät nicht erreichbar (gleiches WLAN? Portiva dort geöffnet?)"
+            return "Gerät nicht erreichbar (gleiches WLAN? PowerIPTV dort geöffnet?)"
         }
         switch code {
         case 200..<300: return nil
         case 403: return "Der Code passt nicht mehr – bitte am anderen Gerät neu anzeigen lassen"
-        case 409: return "Portiva ist auf dem anderen Gerät nicht geöffnet"
+        case 409: return "PowerIPTV ist auf dem anderen Gerät nicht geöffnet"
         default: return "Fehler \(code)"
         }
     }

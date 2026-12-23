@@ -147,7 +147,7 @@ fun FavoritesScreen(app: AppState) {
                     Text(msg)
                     if (!syncing) Text(
                         "Gleicht Favoriten, eigene Listen und „Weiterschauen“ mit allen Geräten im Heimnetz ab, " +
-                            "auf denen derselbe Zugang eingerichtet und Portiva geöffnet ist.",
+                            "auf denen derselbe Zugang eingerichtet und PowerIPTV geöffnet ist.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

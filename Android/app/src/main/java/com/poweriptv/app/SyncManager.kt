@@ -157,7 +157,7 @@ class SyncManager(private val c: AppContainer) {
         if (!canSync(p)) return "Mit einer lokalen M3U-Datei ist kein Abgleich möglich."
         progress("Suche Geräte im Heimnetz …")
         val devices = LinkClient.discover(c.link.port, extraHosts = c.settings.linkHosts())
-        if (devices.isEmpty()) return "Kein anderes Gerät mit Portiva gefunden.\nIm gleichen WLAN? Portiva dort geöffnet?"
+        if (devices.isEmpty()) return "Kein anderes Gerät mit PowerIPTV gefunden.\nIm gleichen WLAN? PowerIPTV dort geöffnet?"
         val done = mutableListOf<String>()
         val failed = mutableListOf<String>()
         var added = 0
@@ -186,7 +186,7 @@ class SyncManager(private val c: AppContainer) {
         lastChanges = added + removed
         com.poweriptv.app.util.DiagLog.log("Sync", "${devices.size} Geräte gefunden (${devices.joinToString { "${it.name} ${it.platform}" }}), abgeglichen: ${done.size}, Fehler: ${failed.joinToString("; ")}")
         return buildString {
-            if (done.isEmpty()) append("Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und Portiva geöffnet sein.")
+            if (done.isEmpty()) append("Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und PowerIPTV geöffnet sein.")
             else {
                 append("Synchronisiert mit ${done.joinToString(", ")}.")
                 append(if (added == 0 && removed == 0) "\nAlles war schon aktuell." else "\n$added neu oder aktualisiert, $removed entfernt.")

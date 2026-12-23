@@ -229,7 +229,7 @@ fun VpnScreen(app: AppState) {
                 Text(
                     when {
                         state == VpnState.CONNECTING -> "Verbinde …"
-                        state == VpnState.CONNECTED -> "Geschützt (Portiva VPN)"
+                        state == VpnState.CONNECTED -> "Geschützt (PowerIPTV VPN)"
                         external && protected -> "Geschützt (externes VPN: ${vpn.detectedVpnAdapters().joinToString()})"
                         state == VpnState.ERROR -> "Verbindungsfehler"
                         else -> "Nicht geschützt"
@@ -276,7 +276,7 @@ fun VpnScreen(app: AppState) {
                 "Externe VPN-Apps akzeptieren" + vpn.detectedVpnAdapters().takeIf { it.isNotEmpty() }?.let { " (erkannt: ${it.joinToString()})" }.orEmpty(), settings.acceptExternalVpn,
                 "Ein VPN einer anderen App (z.B. NordVPN, Surfshark) zählt für den Kill-Switch ebenfalls als Schutz.",
             ) { v -> app.settings.update { it.copy(acceptExternalVpn = v) } }
-            Text("Hinweis: Unter Windows schützt das VPN den ganzen PC (Split-Tunneling nur für Portiva gibt es bei WireGuard für Windows nicht).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Hinweis: Unter Windows schützt das VPN den ganzen PC (Split-Tunneling nur für PowerIPTV gibt es bei WireGuard für Windows nicht).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     if (editing) {

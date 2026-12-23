@@ -111,7 +111,7 @@ class UpdateManager(private val context: Context, http: () -> OkHttpClient, json
         val r = _available.value ?: return
         val url = apkUrl(r) ?: return
         if (_progress.value != null) return
-        if (!canInstall()) { openInstallPermission(); _status.value = "Bitte „Unbekannte Apps installieren“ für Portiva erlauben und erneut tippen"; return }
+        if (!canInstall()) { openInstallPermission(); _status.value = "Bitte „Unbekannte Apps installieren“ für PowerIPTV erlauben und erneut tippen"; return }
         _progress.value = 0f
         _status.value = "Lade ${r.tag} …"
         scope.launch {

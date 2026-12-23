@@ -88,7 +88,7 @@ fun UpdateScreen(container: AppContainer, onBack: () -> Unit) {
                         Text(if (progress == null) "Jetzt herunterladen & installieren" else "Wird heruntergeladen …")
                     }
                     if (!u.canInstall()) {
-                        Text("Einmalig nötig: „Unbekannte Apps installieren“ für Portiva erlauben (wird beim Tippen geöffnet).",
+                        Text("Einmalig nötig: „Unbekannte Apps installieren“ für PowerIPTV erlauben (wird beim Tippen geöffnet).",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 } else if (u.lastCheck > 0 && !checking) {
@@ -115,7 +115,7 @@ fun UpdateScreen(container: AppContainer, onBack: () -> Unit) {
                     }
                     Switch(auto, { u.setAutoCheck(it) }, modifier = Modifier.tvFocus(RoundedCornerShape(50)))
                 }
-                Text("Updates kommen direkt aus den GitHub-Releases von Portiva – ohne Play Store und ohne GitHub-Konto. Zugänge, Favoriten und Einstellungen bleiben erhalten.",
+                Text("Updates kommen direkt aus den GitHub-Releases von PowerIPTV – ohne Play Store und ohne GitHub-Konto. Zugänge, Favoriten und Einstellungen bleiben erhalten.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedButton(onClick = {
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(available?.pageUrl ?: "https://github.com/${com.poweriptv.app.update.UpdateChecker.REPO}/releases"))) }

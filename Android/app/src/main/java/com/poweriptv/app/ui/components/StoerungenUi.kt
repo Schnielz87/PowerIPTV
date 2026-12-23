@@ -57,7 +57,7 @@ fun ColumnScope.StoerungenSection(container: AppContainer) {
     val report = { Stoerungen.report(context, container.updates.currentVersion) }
 
     Text(
-        "Hängt oder bricht Live-TV (oder ein Film) ab, prüft Portiva sofort selbst, woran es liegt: Internet bei dir, WLAN, " +
+        "Hängt oder bricht Live-TV (oder ein Film) ab, prüft PowerIPTV sofort selbst, woran es liegt: Internet bei dir, WLAN, " +
             "der Server deines Anbieters, ein belegter Zugang oder die App. Den ausführlichen Bericht kannst du deinem Anbieter " +
             "schicken. Zugangsdaten stehen nicht darin. Für den Internet-Test fragt die App nur neutrale Adressen ab " +
             "(Google-Verbindungstest, Cloudflare-Geschwindigkeitstest).",
@@ -114,7 +114,7 @@ fun ColumnScope.StoerungenSection(container: AppContainer) {
                     if (canShare) TextButton(modifier = btn, onClick = {
                         runCatching {
                             context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                                .putExtra(Intent.EXTRA_SUBJECT, "Störungsbericht Portiva")
+                                .putExtra(Intent.EXTRA_SUBJECT, "Störungsbericht PowerIPTV")
                                 .putExtra(Intent.EXTRA_TEXT, text), "Bericht senden"))
                         }
                     }) { Text("Teilen / Kopieren") }
@@ -173,7 +173,7 @@ private fun qrPages(text: String): List<String> {
 /** Speichert den Bericht als TXT im Download-Ordner (Android 10+). */
 @androidx.annotation.RequiresApi(29)
 private fun saveTxt(context: android.content.Context, text: String): String = runCatching {
-    val name = "Portiva-Stoerungsbericht-" + SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.GERMANY).format(Date()) + ".txt"
+    val name = "PowerIPTV-Stoerungsbericht-" + SimpleDateFormat("yyyy-MM-dd_HH-mm", Locale.GERMANY).format(Date()) + ".txt"
     val values = ContentValues().apply {
         put(MediaStore.MediaColumns.DISPLAY_NAME, name)
         put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")

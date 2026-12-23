@@ -1360,7 +1360,7 @@ class AddChooser(Base):
     def __init__(self, session):
         Base.__init__(self, session, "PortivaAdd", "Zugang hinzufügen", info=True)
         self["list"] = PList([("Vom Handy empfangen (QR-Code scannen)", "receive"), ("Manuell eingeben (Xtream Codes / M3U)", "manual")])
-        self["info"].setText("Am schnellsten: Auf dem Handy in Portiva unter „Benutzer wechseln“ beim Zugang auf das QR-Symbol tippen → "
+        self["info"].setText("Am schnellsten: Auf dem Handy in PowerIPTV unter „Benutzer wechseln“ beim Zugang auf das QR-Symbol tippen → "
                              "„Auf Receiver / TV übertragen“ und den Code scannen, der hier gleich erscheint.\n\n"
                              "Handy und Receiver müssen im selben Heimnetz sein (WLAN oder LAN-Kabel).")
         self["actions"] = ActionMap(["OkCancelActions"], {"ok": self.ok, "cancel": self.close}, -1)
@@ -1435,7 +1435,7 @@ class ProfilesScreen(Base):
         if p:
             from . import link
             self.session.open(QrScreen, "Zugang „%s“" % p.get("name", ""), link.account_qr(p),
-                              "Auf dem Handy/Tablet in Portiva:\nBenutzer wechseln → Neuer Zugang → „QR-Code scannen“.\n\n"
+                              "Auf dem Handy/Tablet in PowerIPTV:\nBenutzer wechseln → Neuer Zugang → „QR-Code scannen“.\n\n"
                               "Nur dir selbst zeigen – der Code enthält die Zugangsdaten.")
 
     def delete(self):
@@ -1495,7 +1495,7 @@ class ReceiveScreen(QrScreen):
         port = link.port() or link.LINK_PORT
         addr = ip if port == link.LINK_PORT else "%s:%d" % (ip, port)
         QrScreen.__init__(self, session, "Zugang vom Handy empfangen", link.pair_qr(self.code),
-                          "Auf dem Handy in Portiva:\n1. Benutzer wechseln\n2. beim gewünschten Zugang auf das QR-Symbol tippen\n"
+                          "Auf dem Handy in PowerIPTV:\n1. Benutzer wechseln\n2. beim gewünschten Zugang auf das QR-Symbol tippen\n"
                           "3. „Auf Receiver / TV übertragen“\n4. diesen QR-Code scannen\n\n"
                           "Ohne Kamera (PC, TV-Stick): „Code eingeben“ wählen und eintragen:\n"
                           "IP-Adresse:  %s\nCode:  %s\n\nHandy und Receiver im selben Heimnetz (WLAN oder LAN-Kabel)." % (addr, self.code))

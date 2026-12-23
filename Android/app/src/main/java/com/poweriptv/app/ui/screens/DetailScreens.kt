@@ -641,7 +641,7 @@ private fun EnglishPlotHint(container: com.poweriptv.app.AppContainer, plot: Str
     if (container.ageRatings.hasApiKey() || !com.poweriptv.app.data.AgeRatingRepository.looksEnglish(plot)) return
     Text(
         "Die Beschreibung kommt so (englisch) vom Anbieter. Mit einem kostenlosen TMDB-Schlüssel " +
-            "(Einstellungen → Altersfreigaben & deutsche Beschreibungen) zeigt Portiva sie auf Deutsch an.",
+            "(Einstellungen → Altersfreigaben & deutsche Beschreibungen) zeigt PowerIPTV sie auf Deutsch an.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

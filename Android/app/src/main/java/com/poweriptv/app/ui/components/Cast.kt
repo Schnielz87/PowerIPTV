@@ -197,16 +197,16 @@ private fun CastDialog(
                         }
                     }
                     if (canLink) {
-                        Text("Portiva-Geräte (TV-Stick, Tablet, PC) – dort an derselben Stelle weiterschauen", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                        Text("PowerIPTV-Geräte (TV-Stick, Tablet, PC) – dort an derselben Stelle weiterschauen", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
                         val ld = linkDevices
                         when {
                             ld == null -> Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(10.dp))
-                                Text("Suche Portiva-Geräte …", style = MaterialTheme.typography.bodySmall)
+                                Text("Suche PowerIPTV-Geräte …", style = MaterialTheme.typography.bodySmall)
                             }
                             ld.isEmpty() -> Text(
-                                "Keins gefunden – Portiva muss auf dem anderen Gerät laufen (gleiches Heimnetz, WLAN oder LAN-Kabel). Sonst im Player über „An Gerät senden“ die IP-Adresse eingeben.",
+                                "Keins gefunden – PowerIPTV muss auf dem anderen Gerät laufen (gleiches Heimnetz, WLAN oder LAN-Kabel). Sonst im Player über „An Gerät senden“ die IP-Adresse eingeben.",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             else -> ld.forEach { d ->
@@ -232,7 +232,7 @@ private fun CastDialog(
                                     Spacer(Modifier.width(12.dp))
                                     Column {
                                         Text(d.name, fontWeight = FontWeight.SemiBold)
-                                        Text("Portiva", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("PowerIPTV", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
                             }

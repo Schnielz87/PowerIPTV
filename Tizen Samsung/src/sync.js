@@ -290,7 +290,7 @@ export async function syncAll(profile, lib, progress) {
   if (!canSync(profile)) return 'Für diesen Zugang ist kein Abgleich möglich.';
   progress('Suche Geräte im Heimnetz …');
   const devices = await discover();
-  if (!devices.length) return 'Kein anderes Gerät mit Portiva gefunden.\nIm gleichen WLAN? Portiva dort geöffnet?';
+  if (!devices.length) return 'Kein anderes Gerät mit PowerIPTV gefunden.\nIm gleichen WLAN? PowerIPTV dort geöffnet?';
   const account = accountKey(profile);
   const from = isVega() ? 'Fire TV' : 'Samsung TV';
   const done = [];
@@ -302,7 +302,7 @@ export async function syncAll(profile, lib, progress) {
     const before = exportData(lib);
     const r = await post(d, { account, data: before, from });
     if (!r) { failed.push(`„${d.name}“ nicht erreichbar`); continue; }
-    if (r.status === 404) { failed.push(`Portiva auf „${d.name}“ ist zu alt – bitte dort aktualisieren`); continue; }
+    if (r.status === 404) { failed.push(`PowerIPTV auf „${d.name}“ ist zu alt – bitte dort aktualisieren`); continue; }
     let reply = null;
     try { reply = JSON.parse(r.text); } catch (e) { reply = null; }
     if (reply && reply.ok && reply.data) {
@@ -317,7 +317,7 @@ export async function syncAll(profile, lib, progress) {
   }
   let msg = done.length
     ? `Synchronisiert mit ${done.join(', ')}.\n${added || removed ? `${added} neu oder aktualisiert, ${removed} entfernt.` : 'Alles war schon aktuell.'}`
-    : 'Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und Portiva geöffnet sein.';
+    : 'Kein Gerät mit diesem Benutzer gefunden.\nAuf dem anderen Gerät muss derselbe Zugang eingerichtet und PowerIPTV geöffnet sein.';
   if (failed.length) msg += `\n\nNicht geklappt: ${failed.join('; ')}`;
   return msg;
 }

@@ -106,7 +106,7 @@ fun ProfilesScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
                     PortivaLogo(Modifier.size(96.dp))
                     Spacer(Modifier.size(20.dp))
-                    Text("Willkommen bei Portiva – PowerIPTV", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Willkommen bei PowerIPTV", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.size(8.dp))
                     Text(
                         "Fuege deinen ersten Zugang hinzu – per Xtream Codes API, M3U-URL oder M3U-Datei.",

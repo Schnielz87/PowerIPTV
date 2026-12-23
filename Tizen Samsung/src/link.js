@@ -156,6 +156,6 @@ export async function sendPlay(d, play) {
   const r = await xhr('POST', `http://${d.host}:${d.port}/portiva/play`, play, 8000);
   if (!r) return 'Gerät nicht erreichbar';
   if (r.status >= 200 && r.status < 300) return null;
-  if (r.status === 409) return 'Portiva ist auf dem anderen Gerät nicht geöffnet';
+  if (r.status === 409) return 'PowerIPTV ist auf dem anderen Gerät nicht geöffnet';
   return `Fehler ${r.status}`;
 }

@@ -19,7 +19,7 @@ def main(session, **kwargs):
 
 
 def sessionstart(reason, **kwargs):
-    """Beim Start von Enigma2: Portiva Link bereitstellen (Zugang/Wiedergabe von Handy, Tablet, PC empfangen)."""
+    """Beim Start von Enigma2: PowerIPTV Link bereitstellen (Zugang/Wiedergabe von Handy, Tablet, PC empfangen)."""
     if reason == 0 and "session" in kwargs:
         try:
             from .compat import patch_gui
@@ -42,11 +42,11 @@ def mainmenu(menuid, **kwargs):
 
 def Plugins(**kwargs):
     return [
-        PluginDescriptor(name="PowerIPTV", description="Portiva – Live TV, Filme & Serien (Xtream / M3U)",
+        PluginDescriptor(name="PowerIPTV", description="PowerIPTV – Live TV, Filme & Serien (Xtream / M3U)",
                          where=PluginDescriptor.WHERE_PLUGINMENU, icon="plugin.png", fnc=main),
-        PluginDescriptor(name="PowerIPTV", description="Portiva – Live TV, Filme & Serien",
+        PluginDescriptor(name="PowerIPTV", description="PowerIPTV – Live TV, Filme & Serien",
                          where=PluginDescriptor.WHERE_EXTENSIONSMENU, fnc=main),
-        PluginDescriptor(name="PowerIPTV", description="Portiva – Live TV, Filme & Serien",
+        PluginDescriptor(name="PowerIPTV", description="PowerIPTV – Live TV, Filme & Serien",
                          where=PluginDescriptor.WHERE_MENU, fnc=mainmenu),
         PluginDescriptor(where=PluginDescriptor.WHERE_SESSIONSTART, fnc=sessionstart),
     ]

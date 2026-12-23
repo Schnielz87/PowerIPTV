@@ -210,7 +210,7 @@ fun SettingsScreen(app: AppState) {
                         DiagLogSection()
                     }
                     Card("Über") {
-                        Text("Portiva – PowerIPTV für Windows · Version $AppVersion")
+                        Text("PowerIPTV für Windows · Version $AppVersion")
                         Text("Wiedergabe mit VLC (libVLC) · Daten bleiben auf diesem PC.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -324,7 +324,7 @@ private fun ChatGptLogin(app: AppState) {
         else -> {
             if (a is com.poweriptv.app.ai.ChatGptAuth.State.Error) Text(a.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(onClick = { gpt.signIn() }, modifier = Modifier.handCursor()) { Text("Mit ChatGPT anmelden") }
-            Text("Nutzt dein ChatGPT-Abo (Plus oder Pro) – kein API-Schlüssel nötig. Die Anmeldung öffnet sich im Browser; danach zurück zu Portiva.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Nutzt dein ChatGPT-Abo (Plus oder Pro) – kein API-Schlüssel nötig. Die Anmeldung öffnet sich im Browser; danach zurück zu PowerIPTV.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
     info?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall) }

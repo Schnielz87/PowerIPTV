@@ -50,7 +50,7 @@ export default function settingsScreen() {
   add(row('Folgen-Beschreibungen (TMDB)', 'Deutsche Inhaltsangaben und Bilder zu jeder Folge, wenn der Anbieter keine liefert',
     tmdbKey.get() ? 'eingerichtet' : 'nicht eingerichtet', (r) => editTmdbKey(r)));
 
-  g('Über Portiva');
+  g('Über PowerIPTV');
   add(row('Version', platformName(), VERSION, null));
   add(row('Update', updates.available ? `Neue Version ${updates.available.tag} verfügbar` : 'Nach neuer Version suchen', '', () => go('update')));
 

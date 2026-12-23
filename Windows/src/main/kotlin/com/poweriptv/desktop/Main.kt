@@ -82,7 +82,7 @@ private fun portivaApp() = application {
     val windowState = rememberWindowState(size = DpSize(1360.dp, 860.dp), position = WindowPosition(Alignment.Center))
     val app = remember { AppState(windowState) }
     val icon = painterResource("app_logo.xml")
-    val title = "Portiva – PowerIPTV"
+    val title = "PowerIPTV"
     val quit = {
         app.shutdown()
         exitApplication()
