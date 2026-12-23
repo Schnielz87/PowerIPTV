@@ -356,7 +356,18 @@ class PlayerActivity : ComponentActivity() {
 
             override fun onRenderedFirstFrame() { firstFrameAt = System.currentTimeMillis(); applyAspect() }
             override fun onIsPlayingChanged(isPlaying: Boolean) = updatePip()
-            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) = updatePip()
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                updatePip()
+                // Bildformat-Wechsel mitten im Stream merken (fuer die Stoerungs-Analyse)
+                if (videoSize.width > 0 && videoSize.height > 0) {
+                    val now = "${videoSize.width}x${videoSize.height}"
+                    if (lastVideoSize != null && lastVideoSize != now) {
+                        sizeChange = "$lastVideoSize → $now"; sizeChangeAt = System.currentTimeMillis()
+                        com.poweriptv.app.util.DiagLog.log("Player", "Bildformat des Senders gewechselt: $sizeChange")
+                    }
+                    lastVideoSize = now
+                }
+            }
 
             override fun onTracksChanged(tracks: Tracks) {
                 if (!tracksLogged && !tracks.isEmpty) {
@@ -1006,12 +1017,21 @@ class PlayerActivity : ComponentActivity() {
     // ---------- Stoerungs-Analyse (Einstellungen → Störungen) ----------
     private var normalKbps = 0
     private var normalAt = 0L
+    private var lastVideoSize: String? = null
+    private var sizeChange: String? = null
+    private var sizeChangeAt = 0L
+    private val droppedHist = ArrayDeque<Pair<Long, Int>>()
     private var stallReported = false
 
     /** Alle 0,5 s: normale Datenrate merken; haengt das Bild 3 s (Nachladen), pruefen lassen, woran es liegt. */
     private fun watchStoerung() {
         val now = System.currentTimeMillis()
         if (player.isPlaying && now - normalAt > 5_000) { normalAt = now; com.poweriptv.app.diag.StreamMeter.kbps(20).takeIf { it > 0 }?.let { normalKbps = it } }
+        // Verworfene Bilder mitschreiben (alle ~2 s, 30 s Verlauf)
+        if (droppedHist.isEmpty() || now - droppedHist.last().first >= 2_000L) {
+            player.videoDecoderCounters?.let { c -> c.ensureUpdated(); droppedHist.addLast(now to c.droppedBufferCount) }
+            while (droppedHist.size > 16) droppedHist.removeFirst()
+        }
         if (rebufSince == 0L) { if (wdStuckSince == 0L) stallReported = false; return }
         if (!stallReported && now - rebufSince >= 3_000 && !timeshiftActive && !watchingRecording && !playingBuffer) {
             stallReported = true
@@ -1023,9 +1043,37 @@ class PlayerActivity : ComponentActivity() {
         val e = current() ?: return
         if (e.url.startsWith("/") || watchingRecording) return // eigene Aufnahme/Download: kein Netz im Spiel
         val stall = com.poweriptv.app.diag.StreamMeter.kbps(3)
+        val normal = normalKbps
+        val pf = runCatching { playerFacts() }.getOrDefault(com.poweriptv.app.diag.PlayerFacts())
         container.scope.launch {
-            com.poweriptv.app.diag.Stoerungen.analyse(container, e.title, e.live, kind, "Standard-Player", normalKbps, stall, detail, appSide)
+            com.poweriptv.app.diag.Stoerungen.analyse(container, e.title, e.live, kind, "Standard-Player", normal, stall, detail, appSide, pf)
         }
+    }
+
+    /** Was der Player im Moment der Stoerung sieht: Datenfluss, Puffer, verworfene Bilder, Formatwechsel. */
+    private fun playerFacts(): com.poweriptv.app.diag.PlayerFacts {
+        val now = System.currentTimeMillis()
+        val dropped = player.videoDecoderCounters?.let { c ->
+            c.ensureUpdated()
+            val old = droppedHist.firstOrNull { now - it.first <= 22_000L }?.second
+            old?.let { (c.droppedBufferCount - it).coerceAtLeast(0) }
+        } ?: -1
+        val vf = player.videoFormat
+        val af = player.audioFormat
+        val br = listOfNotNull(vf?.bitrate?.takeIf { it > 0 }, af?.bitrate?.takeIf { it > 0 }).sum() / 1000
+        val state = when {
+            player.playbackState == Player.STATE_BUFFERING -> "lädt nach"
+            player.isPlaying -> "Bild steht, Ton läuft"
+            else -> "Bild und Ton stehen"
+        }
+        return com.poweriptv.app.diag.PlayerFacts(
+            gapMs = com.poweriptv.app.diag.StreamMeter.gapMs(),
+            bufferedMs = player.totalBufferedDuration,
+            droppedFrames = dropped,
+            formatChange = sizeChange?.takeIf { now - sizeChangeAt <= 60_000L }?.let { "$it (vor ${(now - sizeChangeAt) / 1000} s)" },
+            streamKbps = br,
+            state = state,
+        )
     }
 
     /** Letzte sichere Position/Laenge des laufenden Titels (fuer Haenger/Abstuerze). */
@@ -1454,6 +1502,7 @@ class PlayerActivity : ComponentActivity() {
         saveResume()
         lastPos = 0L; lastDur = 0L; lastAutoSave = System.currentTimeMillis()
         normalKbps = 0; stallReported = false; com.poweriptv.app.diag.StreamMeter.reset()
+        lastVideoSize = null; sizeChange = null; droppedHist.clear()
         stopTimeshift()
         val queue = container.playQueue
         if (queue.isEmpty()) { finish(); return }

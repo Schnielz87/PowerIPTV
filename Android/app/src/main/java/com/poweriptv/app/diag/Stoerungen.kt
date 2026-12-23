@@ -30,12 +30,16 @@ import java.util.concurrent.TimeUnit
 object StreamMeter {
     private val buckets = LongArray(120)
     private var bucketSec = 0L
+    /** Wann zuletzt Daten vom Stream ankamen (0 = noch nie seit reset). */
+    @Volatile var lastByteAt = 0L
+        private set
 
     @Synchronized
     fun record(bytes: Long) {
         val now = System.currentTimeMillis() / 1000
         advance(now)
         buckets[(now % buckets.size).toInt()] += bytes
+        if (bytes > 0) lastByteAt = System.currentTimeMillis()
     }
 
     private fun advance(now: Long) {
@@ -57,7 +61,10 @@ object StreamMeter {
     }
 
     @Synchronized
-    fun reset() { buckets.fill(0); bucketSec = 0L }
+    fun reset() { buckets.fill(0); bucketSec = 0L; lastByteAt = 0L }
+
+    /** Wie lange schon keine Daten mehr kamen (ms); 0 wenn unbekannt. */
+    fun gapMs(): Long = lastByteAt.takeIf { it > 0 }?.let { System.currentTimeMillis() - it } ?: 0L
 
     /** Zaehlt jedes gelesene Byte der Player-Verbindungen mit. */
     fun interceptor() = Interceptor { chain ->
@@ -73,6 +80,25 @@ object StreamMeter {
         resp.newBuilder().body(counting.buffer().asResponseBody(body.contentType(), body.contentLength())).build()
     }
 }
+
+/**
+ * Was der Player selbst im Moment der Stoerung sieht – damit "Unklar" genauer wird:
+ * kamen ueberhaupt noch Daten, lag Vorrat im Puffer, hat das Geraet Bilder verworfen, wechselte das Bildformat?
+ */
+data class PlayerFacts(
+    /** Seit wann keine Daten mehr vom Sender kamen (ms), 0 = unbekannt/laufend. */
+    val gapMs: Long = 0L,
+    /** Vorrat im Puffer (ms), -1 = unbekannt. */
+    val bufferedMs: Long = -1L,
+    /** Verworfene Bilder in den letzten ~20 s (Geraet kam nicht hinterher), -1 = unbekannt. */
+    val droppedFrames: Int = -1,
+    /** Bildformat-Wechsel kurz vorher, z.B. "1920x1080 → 960x540 (vor 25 s)". */
+    val formatChange: String? = null,
+    /** Bitrate laut Sender (kbit/s), 0 = unbekannt. */
+    val streamKbps: Int = 0,
+    /** Zustand: "lädt nach", "Bild steht, Ton läuft", "Bild und Ton stehen". */
+    val state: String? = null,
+)
 
 /** Eine erkannte Stoerung mit den Pruefergebnissen. */
 @Serializable
@@ -131,6 +157,7 @@ object Stoerungen {
         stallKbps: Int,
         detail: String?,
         appProblem: Boolean = false,
+        pf: PlayerFacts = PlayerFacts(),
     ) {
         val now = System.currentTimeMillis()
         if (running || now - lastRun < 45_000L) {
@@ -150,7 +177,7 @@ object Stoerungen {
         running = true
         lastRun = now
         try {
-            val s = withContext(Dispatchers.IO) { check(container, now, title, live, kind, player, normalKbps, stallKbps, detail, appProblem) }
+            val s = withContext(Dispatchers.IO) { check(container, now, title, live, kind, player, normalKbps, stallKbps, detail, appProblem, pf) }
             save(container.appContext, list(container.appContext) + s)
             com.poweriptv.app.util.DiagLog.log("Störung", "${s.kind} bei „${s.title}“ → ${s.cause}: ${s.reason}")
         } finally {
@@ -160,7 +187,7 @@ object Stoerungen {
 
     private suspend fun check(
         container: com.poweriptv.app.AppContainer, at: Long, title: String, live: Boolean, kind: String, player: String,
-        normalKbps: Int, stallKbps: Int, detail: String?, appProblem: Boolean,
+        normalKbps: Int, stallKbps: Int, detail: String?, appProblem: Boolean, pf: PlayerFacts,
     ): Stoerung {
         val facts = mutableListOf<String>()
         val ctx = container.appContext
@@ -231,10 +258,21 @@ object Stoerungen {
         // 5) Datenrate des Streams
         if (normalKbps > 0) facts += "Datenrate des Senders/Films vorher: ${mbit(normalKbps)}"
         facts += "Datenrate im Moment der Störung: ${mbit(stallKbps)}"
+        if (pf.streamKbps > 0) facts += "Bitrate laut Sender: ${mbit(pf.streamKbps)}"
+        pf.state?.let { facts += "Zustand des Bildes: $it" }
+        if (pf.gapMs >= 1000) facts += "Letzte Daten vom Sender: vor ${pf.gapMs / 1000} s"
+        else if (pf.gapMs > 0) facts += "Daten vom Sender: kamen bis zuletzt an"
+        if (pf.bufferedMs >= 0) facts += "Vorrat im Puffer: %.1f s".format(Locale.GERMANY, pf.bufferedMs / 1000.0)
+        if (pf.droppedFrames >= 0) facts += "Vom Gerät verworfene Bilder (letzte 20 s): ${pf.droppedFrames}"
+        pf.formatChange?.let { facts += "Bildformat-Wechsel des Senders: $it" }
         detail?.takeIf { it.isNotBlank() }?.let { facts += "Fehlermeldung des Players: ${com.poweriptv.app.util.DiagLog.redact(it).take(200)}" }
         facts += "Player: $player"
 
-        val needMbit = (normalKbps.coerceAtLeast(3000)) / 1000.0
+        val needKbps = maxOf(normalKbps, pf.streamKbps, 3000)
+        val needMbit = needKbps / 1000.0
+        val lineOk = speedMbit != null && speedMbit >= needMbit * 1.3
+        val lineText = speedMbit?.let { "%.1f Mbit/s".format(Locale.GERMANY, it) } ?: "normal"
+        val stuckWithData = pf.bufferedMs >= 2000 && pf.gapMs in 0L..1_999L && pf.state != "lädt nach"
         val (cause, reason) = when {
             caps == null || !internetOk -> "Internet bei dir" to "Das Gerät hatte in diesem Moment keine funktionierende Internetverbindung (auch der neutrale Test schlug fehl) – Router, WLAN oder Leitung."
             appProblem -> "App/Gerät" to "Der Player selbst hatte einen Fehler (z.B. Decoder oder Speicher) – das liegt nicht am Anbieter."
@@ -246,8 +284,21 @@ object Stoerungen {
                 else "Internet bei dir" to "Die Internetgeschwindigkeit am Gerät (%.1f Mbit/s) reichte für den Sender (braucht ca. %.1f Mbit/s) nicht aus.".format(Locale.GERMANY, speedMbit, needMbit)
             speedMbit != null && stallKbps * 2 < normalKbps.coerceAtLeast(1500) ->
                 "Anbieter-Server" to "Die Internetleitung schaffte %.1f Mbit/s, der Anbieter lieferte aber nur %s – der Sender/Server des Anbieters kam nicht hinterher.".format(Locale.GERMANY, speedMbit, mbit(stallKbps))
+            // Ab hier: Internet und Anbieter-Server antworteten normal – was sah der Player selbst?
+            pf.gapMs >= 3_000 && lineOk ->
+                "Sender beim Anbieter" to "Vom Sender kamen ${pf.gapMs / 1000} s lang überhaupt keine Daten, obwohl deine Leitung ($lineText) und der Anbieter-Server normal antworteten – die Quelle dieses Senders beim Anbieter ist ausgesetzt."
+            pf.bufferedMs in 0L..999L && stallKbps < needKbps * 0.8 && lineOk ->
+                "Sender beim Anbieter" to "Der Sender lieferte nur ${mbit(stallKbps)}, gebraucht werden ca. ${mbit(needKbps)} – der Puffer lief leer, obwohl deine Leitung $lineText schaffte. Der Anbieter liefert diesen Sender zu langsam."
+            pf.formatChange != null ->
+                "Sender beim Anbieter" to "Der Sender hat kurz vorher mitten im Stream das Bildformat gewechselt (${pf.formatChange}). Das macht der Anbieter (z.B. Umschalten der Quelle) – danach bleibt das Bild bei vielen Geräten kurz oder ganz stehen."
+            pf.droppedFrames >= 30 ->
+                "App/Gerät" to "Das Gerät hat ${pf.droppedFrames} Bilder verworfen – es kam beim Entschlüsseln des Bildes nicht hinterher (Gerät überlastet oder zu schwach für diesen Sender)."
+            stuckWithData ->
+                "Bilddaten oder Decoder" to "Es lagen genug Daten vor (%.1f s Vorrat, Daten kamen weiter an), trotzdem kam kein neues Bild. Entweder schickt der Anbieter fehlerhafte Bilddaten oder der Bild-Decoder des Geräts hängt. Tritt es nur bei bestimmten Sendern auf, liegt es eher am Anbieter; bei allen Sendern eher am Gerät.".format(Locale.GERMANY, pf.bufferedMs / 1000.0)
             rssi != null && rssi!! < -75 -> "WLAN bei dir" to "Der WLAN-Empfang ist sehr schwach – Aussetzer im WLAN sind wahrscheinlich."
-            else -> "Unklar" to "Internet und Anbieter-Server antworteten normal. Möglich: kurze Störung beim Anbieter oder in der Leitung."
+            pf.gapMs in 1_000L..2_999L ->
+                "Sender beim Anbieter" to "Vom Sender kamen ${pf.gapMs / 1000} s keine Daten, Internet und Anbieter-Server antworteten aber normal – kurzer Aussetzer der Quelle beim Anbieter."
+            else -> "Unklar" to "Internet, Anbieter-Server und Datenfluss sahen normal aus, und es lag kein Fehler im Player vor. Wahrscheinlich ein sehr kurzer Aussetzer – die Messwerte unten zeigen den Zustand im Moment der Störung."
         }
         return Stoerung(at, title, live, kind, player, cause, reason, facts)
     }
@@ -288,6 +339,8 @@ object Stoerungen {
                 "WLAN bei dir" -> "Die meisten Störungen lagen am WLAN-Empfang beim Gerät."
                 "Zugang anderweitig belegt" -> "Meist lief gleichzeitig ein anderes Gerät auf dem Zugang."
                 "App/Gerät" -> "Die meisten Störungen kamen aus dem Player auf dem Gerät."
+                "Sender beim Anbieter" -> "Die meisten Störungen lagen am Sender selbst beim Anbieter (keine oder zu wenig Daten, Formatwechsel) – dein Internet war in Ordnung."
+                "Bilddaten oder Decoder" -> "Meist lagen Daten vor, aber das Bild blieb stehen – fehlerhafte Bilddaten vom Anbieter oder Decoder des Geräts (siehe betroffene Sender)."
                 else -> "Kein eindeutiges Muster – Internet und Anbieter antworteten meist normal."
             },
         )
@@ -302,7 +355,8 @@ object Stoerungen {
         sb.append("Erstellt: ${time.format(Date())}\n")
         sb.append("Gerät: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}\n")
         sb.append("Bei jeder Störung hat die App sofort geprüft: Internet allgemein (neutraler Test), Internet-Geschwindigkeit, " +
-            "Antwort des Anbieter-Servers, belegte Verbindungen und die Datenrate des Streams. Zugangsdaten sind nicht enthalten.\n\n")
+            "Antwort des Anbieter-Servers, belegte Verbindungen, die Datenrate des Streams sowie Datenfluss, Puffer, verworfene Bilder und Formatwechsel im Player. " +
+            "„Anbieter“ meint hier immer den IPTV-Anbieter (Server mit den Sendern), nicht den Internetanbieter. Zugangsdaten sind nicht enthalten.\n\n")
         sb.append("=== ZUSAMMENFASSUNG ===\n").append(summary(list)).append("\n\n")
         if (list.isNotEmpty()) sb.append("=== EINZELNE STÖRUNGEN (neueste zuerst) ===\n")
         list.asReversed().forEachIndexed { i, s ->
