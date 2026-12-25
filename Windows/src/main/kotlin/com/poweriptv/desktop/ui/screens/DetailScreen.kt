@@ -131,8 +131,11 @@ fun DetailScreen(app: AppState, item: ContentItem) {
     val ownLists by lib.lists.collectAsState()
     val inLists = (if (isFav) listOf("Favoriten" to true) else emptyList()) +
         ownLists.filter { l -> l.items.any { it.key == item.key } }.map { it.name to false }
-    val backdrop = movie?.backdrop ?: series?.backdrop
     val cover = movie?.cover ?: series?.cover ?: item.logo
+    // Hintergrund: Anbieter-Bild; fehlt es, bei Serien ein Szenenbild der ersten Folge, sonst das Cover
+    val backdrop = (movie?.backdrop ?: series?.backdrop)?.takeIf { it.isNotBlank() }
+        ?: series?.episodes?.toSortedMap()?.values?.asSequence()?.flatten()?.mapNotNull { it.image?.takeIf { u -> u.isNotBlank() } }?.firstOrNull()
+        ?: cover
     // Deutsche Beschreibung/Genres von TMDB (viele Anbieter liefern nur den englischen Text)
     var german by remember(item.key) { mutableStateOf<com.poweriptv.app.data.GermanText?>(null) }
     LaunchedEffect(item.key, movie, series) {

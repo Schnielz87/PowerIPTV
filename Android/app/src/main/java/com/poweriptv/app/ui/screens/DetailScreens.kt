@@ -351,7 +351,8 @@ fun MovieDetailScreen(container: AppContainer, onBack: () -> Unit) {
         }
     }
 
-    DetailScaffold(item.name, info?.backdrop, onBack, actions = { FavoriteButton(container, item) }) { padding ->
+    val movieBackdrop = info?.backdrop?.takeIf { it.isNotBlank() } ?: info?.cover?.takeIf { it.isNotBlank() } ?: item.logo
+    DetailScaffold(item.name, movieBackdrop, onBack, actions = { FavoriteButton(container, item) }) { padding ->
         if (loading) { LoadingBox(Modifier.padding(padding)); return@DetailScaffold }
         val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -500,7 +501,13 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
         if (enriched != eps) info = info?.let { cur -> cur.copy(episodes = cur.episodes + (s to enriched)) }
     }
 
-    DetailScaffold(item.name, info?.backdrop, onBack, actions = { FavoriteButton(container, item) }) { padding ->
+    // Hintergrund: Anbieter-Bild der Serie; fehlt es, ein Szenenbild der ersten Folge, sonst das Cover
+    val seriesBackdrop = info?.let { si ->
+        si.backdrop?.takeIf { it.isNotBlank() }
+            ?: si.episodes.toSortedMap().values.asSequence().flatten().mapNotNull { it.image?.takeIf { u -> u.isNotBlank() } }.firstOrNull()
+            ?: si.cover?.takeIf { it.isNotBlank() }
+    } ?: item.logo
+    DetailScaffold(item.name, seriesBackdrop, onBack, actions = { FavoriteButton(container, item) }) { padding ->
         when {
             loading -> LoadingBox(Modifier.padding(padding))
             info == null -> ErrorBox(error ?: "Keine Informationen verfuegbar", modifier = Modifier.padding(padding))
@@ -528,7 +535,7 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                         Header(
                             title = item.name,
                             cover = i.cover,
-                            backdrop = i.backdrop,
+                            backdrop = seriesBackdrop,
                             ageRating = ageRating,
                             inLists = listsOf(container, item),
                             lines = listOfNotNull(
