@@ -526,8 +526,16 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                 LaunchedEffect(episodes.isNotEmpty()) {
                     if (!container.isTvDevice || epFocusDone || episodes.isEmpty() || memory?.pending != null) return@LaunchedEffect
                     epFocusDone = true
-                    runCatching { listState.scrollToItem(headerItems + targetIdx, -120) }
-                    kotlinx.coroutines.delay(150)
+                    // Kopf (Cover, Titel, Genre, Darsteller, Beschreibung) sichtbar lassen: oben anfangen und die Folge
+                    // nur anwaehlen – es wird dann nur so weit gescrollt wie noetig. Liegt die Folge weit unten
+                    // (noch nicht geladen), wie bisher direkt zu ihr springen.
+                    runCatching { listState.scrollToItem(0) }
+                    kotlinx.coroutines.delay(120)
+                    val target = headerItems + targetIdx
+                    if (listState.layoutInfo.visibleItemsInfo.none { it.index == target }) {
+                        runCatching { listState.scrollToItem(target, -120) }
+                        kotlinx.coroutines.delay(120)
+                    }
                     runCatching { epFocus.requestFocus() }
                 }
                 LazyColumn(Modifier.fillMaxSize().padding(padding), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -542,6 +550,8 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                                 i.genre?.let { "Genre: $it" },
                                 i.releaseDate?.let { "Erscheinungsdatum: $it" },
                                 i.rating?.let { "Bewertung: $it" },
+                                i.episodes.keys.size.takeIf { it > 0 }?.let { n -> if (n == 1) "1 Staffel" else "$n Staffeln" },
+                                i.cast?.takeIf { it.isNotBlank() }?.let { c -> "Darsteller: " + c.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4).joinToString(", ") },
                             ),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
