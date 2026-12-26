@@ -282,10 +282,12 @@ class LibraryStore(profileId: String, private val exclude: (ContentItem) -> Bool
         val recent = _history.value.map { com.poweriptv.app.link.SyncRecent(it.item.key, it.updated, false, it.item.toSync()) } +
             syncMeta.all().filter { (k, v) -> v < 0 && k.startsWith("H|") && _history.value.none { e -> e.item.key == k.removePrefix("H|") } }
                 .map { (k, v) -> com.poweriptv.app.link.SyncRecent(k.removePrefix("H|"), -v, true) }
-        return SyncData(lists = SyncLists.export(local, syncMeta), resume = resume, recent = recent)
+        return SyncData(lists = SyncLists.export(local, syncMeta), resume = resume, recent = recent, learned = LearnedByName.export())
     }
 
     fun applySync(merged: SyncData, before: SyncData) {
+        // Gelerntes Intro/Abspann gilt fuer die ganze App (nicht je Zugang)
+        runCatching { LearnedByName.apply(merged.learned) }
         val (local, stamps) = SyncLists.apply(merged.lists)
         _favorites.value = local.firstOrNull { it.id == DEFAULT_LIST_ID }?.items.orEmpty().map { it.toContent() }
         favFile.write(_favorites.value)
@@ -419,8 +421,28 @@ object LearnedByName {
     private val SI = com.poweriptv.app.intro.SeriesIdentity
     private val introFile = JsonFile(AppDirs.file("intros_byname.json"), MapSerializer(String.serializer(), String.serializer())) { emptyMap() }
     private val outroFile = JsonFile(AppDirs.file("outros_byname.json"), MapSerializer(String.serializer(), String.serializer())) { emptyMap() }
+    private val tsFile = JsonFile(AppDirs.file("learned_ts.json"), MapSerializer(String.serializer(), Long.serializer())) { emptyMap() }
     private val intros by lazy { introFile.read().toMutableMap() }
     private val outros by lazy { outroFile.read().toMutableMap() }
+    private val stamps by lazy { tsFile.read().toMutableMap() }
+
+    /** Gelerntes fuer den Abgleich mit anderen Geraeten. */
+    @Synchronized fun export(): List<com.poweriptv.app.link.SyncLearned> =
+        (intros.keys + outros.keys).map { k -> com.poweriptv.app.link.SyncLearned(k, intros[k], outros[k], stamps[k] ?: 0L) }
+
+    /** Von anderen Geraeten Gelerntes uebernehmen: fehlt es hier oder ist es dort neuer. */
+    @Synchronized fun apply(list: List<com.poweriptv.app.link.SyncLearned>): Int {
+        var n = 0
+        list.forEach { l ->
+            val lt = stamps[l.n] ?: 0L
+            var changed = false
+            l.i?.takeIf { it.isNotBlank() && (l.n !in intros || l.ts > lt) && intros[l.n] != it }?.let { intros[l.n] = it; changed = true }
+            l.o?.takeIf { it.isNotBlank() && (l.n !in outros || l.ts > lt) && outros[l.n] != it }?.let { outros[l.n] = it; changed = true }
+            if (changed) { stamps[l.n] = maxOf(lt, l.ts); n++ }
+        }
+        if (n > 0) { introFile.write(intros); outroFile.write(outros); tsFile.write(stamps) }
+        return n
+    }
 
     private fun year(item: ContentItem) = SI.year(item.name, item.year)
 
@@ -434,6 +456,7 @@ object LearnedByName {
         val k = SI.key(item.name) ?: return
         if (onlyIfMissing && k in intros) return
         intros[k] = "$start:$end:${year(item) ?: ""}"; introFile.write(intros)
+        if (!onlyIfMissing) { stamps[k] = System.currentTimeMillis(); tsFile.write(stamps) }
     }
 
     @Synchronized fun outro(item: ContentItem): Long? {
@@ -446,6 +469,7 @@ object LearnedByName {
         val k = SI.key(item.name) ?: return
         if (onlyIfMissing && k in outros) return
         outros[k] = "$msBeforeEnd:${year(item) ?: ""}"; outroFile.write(outros)
+        if (!onlyIfMissing) { stamps[k] = System.currentTimeMillis(); tsFile.write(stamps) }
     }
 
     /** Beim Start: bisher je Zugang (nach Nummer) Gelerntes uebernehmen – Namen kommen aus dem Verlauf aller Zugaenge. */

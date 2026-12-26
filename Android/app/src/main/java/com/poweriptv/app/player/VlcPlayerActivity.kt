@@ -420,7 +420,7 @@ class VlcPlayerActivity : ComponentActivity() {
                         ScrubPreviewBubble(frame, formatTime((drag * length).toLong()), drag, 64.dp, showImage = p != null)
                     }
                     toast?.let { msg ->
-                        LaunchedEffect(msg) { delay(2500); toast = null }
+                        LaunchedEffect(msg) { delay(if (msg.length > 90) 9_000L else if (msg.length > 50) 4_500L else 2_500L); toast = null }
                         Text(
                             msg, color = Color.White,
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 48.dp)
@@ -1022,6 +1022,7 @@ class VlcPlayerActivity : ComponentActivity() {
         nextCancelled = false; nextCountdown = null; autoNextFired = false; introSkipped = false; showSkipIntro = false
         lastFlowPos = 0L; streakStart = -1L
         if (EpisodeFlow.isEpisode(entry)) container.resume.setLastEpisode(entry.item!!.key, entry.url, EpisodeFlow.episodeLabel(entry.title))
+        if (EpisodeFlow.isEpisode(entry)) showLearnHint(entry)
         entry.item?.let { container.history.add(it) }
 
         scrubPreview?.release()
@@ -1137,6 +1138,32 @@ class VlcPlayerActivity : ComponentActivity() {
      * schon ein Countdown lief, beginnt dort der Abspann dieser Serie. Ab dann kommt die Karte "Naechste Folge" mit
      * 30-s-Countdown genau zum Abspann-Beginn.
      */
+    /**
+     * VLC kann den Ton nicht mithoeren und Intro/Abspann daher nicht selbst erkennen. Solange sie fuer diese Serie
+     * unbekannt sind, kurz erklaeren, wie man sie beibringt (je Serie hoechstens 3-mal).
+     */
+    private fun showLearnHint(entry: PlayEntry) {
+        val item = entry.item ?: return
+        val noIntro = container.resume.intro(item) == null
+        val noOutro = container.resume.outro(item) == null
+        if (!noIntro && !noOutro) return
+        val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: item.key
+        val prefs = getSharedPreferences("vlc_hints", MODE_PRIVATE)
+        val n = prefs.getInt(nk, 0)
+        if (n >= 3) return
+        prefs.edit().putInt(nk, n + 1).apply()
+        val url = entry.url
+        lifecycleScope.launch {
+            kotlinx.coroutines.delay(5_000)
+            if (current()?.url != url) return@launch
+            toast = when {
+                noIntro && noOutro -> "VLC-Player: Intro und Abspann dieser Serie sind noch unbekannt. Einmal über das Intro spulen und im Abspann ⏭ drücken – ab der nächsten Folge geht es dann automatisch."
+                noIntro -> "VLC-Player: Intro dieser Serie noch unbekannt – einmal darüber spulen, dann kommt ab der nächsten Folge „Intro überspringen“."
+                else -> "VLC-Player: Abspann dieser Serie noch unbekannt – im Abspann einmal ⏭ drücken, dann kommt „Nächste Folge“ künftig gleich zu Beginn."
+            }
+        }
+    }
+
     private fun learnOutro() {
         val e = current() ?: return
         // Karte nur aus den letzten 30 s (oder Abspann per Ton erkannt) -> nichts lernen; zeigt sie wegen eines zu frueh
@@ -1147,8 +1174,10 @@ class VlcPlayerActivity : ComponentActivity() {
         val rem = dur - pos
         if (nextCountdown != null && rem <= EpisodeFlow.NEXT_BEFORE_END) return
         if (dur > 600_000 && rem in EpisodeFlow.OUTRO_MIN..EpisodeFlow.OUTRO_MAX) {
+            val known = e.item?.let { container.resume.outro(it) } != null
             e.item?.let { container.resume.setOutro(it, rem) }
             com.poweriptv.app.util.DiagLog.log("Player", "Abspann gelernt: beginnt ${rem / 1000} s vor Schluss")
+            if (!known) android.widget.Toast.makeText(this, "Abspann gemerkt – ab jetzt kommt „Nächste Folge“ gleich zu Beginn des Abspanns", android.widget.Toast.LENGTH_LONG).show()
         }
     }
     private fun previous() = play(container.playIndex - 1)
@@ -1287,7 +1316,10 @@ class VlcPlayerActivity : ComponentActivity() {
         if (streakStart >= 0 && now - lastJumpAt >= 4_000L) {
             val len = streakEnd - streakStart
             if (EpisodeFlow.isEpisode(e) && streakStart < EpisodeFlow.LEARN_WITHIN && len in EpisodeFlow.LEARN_MIN..EpisodeFlow.LEARN_MAX) {
-                container.resume.setIntro(e!!.item!!, streakStart, streakEnd)
+                val known = container.resume.intro(e!!.item!!) != null
+                container.resume.setIntro(e.item!!, streakStart, streakEnd)
+                com.poweriptv.app.util.DiagLog.log("Player", "Intro gelernt (VLC): ${streakStart / 1000}–${streakEnd / 1000} s")
+                if (!known) toast = "Intro gemerkt – ab der nächsten Folge kommt „Intro überspringen“"
             }
             streakStart = -1L
         }

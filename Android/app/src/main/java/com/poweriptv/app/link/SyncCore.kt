@@ -75,6 +75,14 @@ data class SyncResume(
 @Serializable
 data class SyncRecent(val k: String, val ts: Long = 0, val del: Boolean = false, val item: SyncItem? = null)
 
+/**
+ * Gelerntes Intro/Abspann einer Serie (nach Serienname, siehe SeriesIdentity): i = "Start:Ende:Jahr" (ms),
+ * o = "ms-vor-Ende:Jahr", ts = wann zuletzt gelernt. So kennt z.B. der Fire TV Stick (VLC, hoert den Ton nicht)
+ * das Intro, das das Handy erkannt hat.
+ */
+@Serializable
+data class SyncLearned(val n: String, val i: String? = null, val o: String? = null, val ts: Long = 0)
+
 @Serializable
 data class SyncData(
     val v: Int = SYNC_VERSION,
@@ -82,6 +90,8 @@ data class SyncData(
     val resume: List<SyncResume> = emptyList(),
     /** Neu (aeltere Geraete kennen es nicht und lassen es einfach weg). */
     val recent: List<SyncRecent> = emptyList(),
+    /** Gelerntes Intro/Abspann je Serie (neu; aeltere Geraete lassen es weg). */
+    val learned: List<SyncLearned> = emptyList(),
 )
 
 /** Anfrage an /portiva/sync: Kennung des Zugangs + eigener Stand. Antwort: zusammengefuehrter Stand. */
@@ -191,7 +201,17 @@ object SyncCore {
                 else -> cur.copy(item = cur.item ?: r.item)
             }
         }
+        val learned = LinkedHashMap<String, SyncLearned>()
+        (a.learned + b.learned).forEach { l ->
+            val cur = learned[l.n]
+            learned[l.n] = when {
+                cur == null -> l
+                l.ts > cur.ts -> l.copy(i = l.i ?: cur.i, o = l.o ?: cur.o)
+                else -> cur.copy(i = cur.i ?: l.i, o = cur.o ?: l.o)
+            }
+        }
         return SyncData(
+            learned = learned.values.toList(),
             recent = recent.values.filterNot { it.del && it.ts in 1 until cutoff }
                 .sortedByDescending { it.ts }.take(RECENT_MAX),
             lists = lists.values

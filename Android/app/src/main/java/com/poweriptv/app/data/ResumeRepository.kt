@@ -100,7 +100,7 @@ class ResumeRepository(context: Context) {
     fun setIntro(item: ContentItem, start: Long, end: Long) {
         setIntro(item.key, start, end)
         val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: return
-        prefs.edit().putString("introN|$nk", "$start:$end:${yearOf(item) ?: ""}").apply()
+        prefs.edit().putString("introN|$nk", "$start:$end:${yearOf(item) ?: ""}").putLong("learnT|$nk", System.currentTimeMillis()).apply()
     }
 
     fun outro(item: ContentItem): Long? {
@@ -114,7 +114,7 @@ class ResumeRepository(context: Context) {
     fun setOutro(item: ContentItem, msBeforeEnd: Long) {
         setOutro(item.key, msBeforeEnd)
         val nk = com.poweriptv.app.intro.SeriesIdentity.key(item.name) ?: return
-        prefs.edit().putString("outroN|$nk", "$msBeforeEnd:${yearOf(item) ?: ""}").apply()
+        prefs.edit().putString("outroN|$nk", "$msBeforeEnd:${yearOf(item) ?: ""}").putLong("learnT|$nk", System.currentTimeMillis()).apply()
     }
 
     /** Bisher nur nach Nummer Gelerntes zusaetzlich nach Serienname ablegen (einmalig beim Start, ueberschreibt nichts). */
@@ -126,6 +126,33 @@ class ResumeRepository(context: Context) {
         if (!prefs.contains("introN|$nk")) intro(item.key)?.let { (a, b) -> e.putString("introN|$nk", "$a:$b:$y"); changed = true }
         if (!prefs.contains("outroN|$nk")) outro(item.key)?.let { e.putString("outroN|$nk", "$it:$y"); changed = true }
         if (changed) e.apply()
+    }
+
+    /** Gelerntes (nach Serienname) fuer den Abgleich mit anderen Geraeten. */
+    fun exportLearned(): List<com.poweriptv.app.link.SyncLearned> {
+        val all = prefs.all
+        val names = all.keys.filter { it.startsWith("introN|") || it.startsWith("outroN|") }.map { it.substringAfter('|') }.toSet()
+        return names.map { nk ->
+            com.poweriptv.app.link.SyncLearned(nk, all["introN|$nk"] as? String, all["outroN|$nk"] as? String, (all["learnT|$nk"] as? Long) ?: 0L)
+        }
+    }
+
+    /** Von anderen Geraeten Gelerntes uebernehmen: fehlt es hier oder ist es dort neuer. */
+    fun applyLearned(list: List<com.poweriptv.app.link.SyncLearned>): Int {
+        if (list.isEmpty()) return 0
+        val e = prefs.edit()
+        var n = 0
+        list.forEach { l ->
+            val lt = prefs.getLong("learnT|${l.n}", 0L)
+            var changed = false
+            l.i?.takeIf { it.isNotBlank() && (!prefs.contains("introN|${l.n}") || l.ts > lt) && prefs.getString("introN|${l.n}", null) != it }
+                ?.let { e.putString("introN|${l.n}", it); changed = true }
+            l.o?.takeIf { it.isNotBlank() && (!prefs.contains("outroN|${l.n}") || l.ts > lt) && prefs.getString("outroN|${l.n}", null) != it }
+                ?.let { e.putString("outroN|${l.n}", it); changed = true }
+            if (changed) { e.putLong("learnT|${l.n}", maxOf(lt, l.ts)); n++ }
+        }
+        if (n > 0) e.apply()
+        return n
     }
 
     private fun yearOf(item: ContentItem) = com.poweriptv.app.intro.SeriesIdentity.year(item.name, item.year)

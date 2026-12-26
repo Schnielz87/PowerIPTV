@@ -62,7 +62,7 @@ class SyncManager(private val c: AppContainer) {
         val recent = history.mapIndexed { i, item ->
             com.poweriptv.app.link.SyncRecent(item.key, stamps[item.key]?.takeIf { it > 0 } ?: (now - 86_400_000L - i * 60_000L), false, item.toSync())
         } + stamps.filter { (k, v) -> v < 0 && history.none { it.key == k } }.map { (k, v) -> com.poweriptv.app.link.SyncRecent(k, -v, true) }
-        return SyncData(lists = c.favorites.exportSync(p.id), resume = resume, recent = recent)
+        return SyncData(lists = c.favorites.exportSync(p.id), resume = resume, recent = recent, learned = c.resume.exportLearned())
     }
 
     private fun episodeUrl(src: ContentSource, e: SyncEpisode): String =
@@ -109,6 +109,9 @@ class SyncManager(private val c: AppContainer) {
         c.history.addSynced(p.id, added.sortedByDescending { it.first }.map { it.second })
         // Startseite "Zuletzt gesehen" (Filme, Serien, Sender) wie auf den anderen Geraeten
         c.history.applySyncedRecent(p.id, merged.recent) { it.toContent() }
+        // Gelerntes Intro/Abspann (gilt fuer die ganze App, nicht je Zugang)
+        val learned = c.resume.applyLearned(merged.learned)
+        if (learned > 0) com.poweriptv.app.util.DiagLog.log("Sync", "Intro/Abspann von $learned Serie(n) übernommen")
     }
 
     /** Server-Seite (/portiva/sync, Hintergrund-Thread). null = Benutzer hier nicht eingerichtet. */
