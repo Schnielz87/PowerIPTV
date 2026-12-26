@@ -243,11 +243,14 @@ class PlayerActivity : ComponentActivity() {
             .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
-            // Puffer: bis 60 s vorladen, Start nach 2,5 s, nach einem Aussetzer mit 6 s Vorrat weiter
+            // Puffer: bis 60 s vorladen, Start nach 2,5 s, nach einem Aussetzer mit 6 s Vorrat weiter – aber nie mehr
+            // Speicher als das Geraet verkraftet: bei FHD-Sendern (10-25 Mbit/s) waeren 60 s bis zu 190 MB, das liess
+            // den Fire TV Stick abstuerzen (OutOfMemory). Obergrenze: 1/5 des App-Speichers, 24-96 MB.
             .setLoadControl(
                 androidx.media3.exoplayer.DefaultLoadControl.Builder()
                     .setBufferDurationsMs(30_000, 60_000, 2_500, 6_000)
-                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .setTargetBufferBytes((Runtime.getRuntime().maxMemory() / 5).coerceIn(24L shl 20, 96L shl 20).toInt())
+                    .setPrioritizeTimeOverSizeThresholds(false)
                     .build(),
             )
             // Spulen zum naechsten Schluesselbild: viel schneller ueber das Internet (kein Nachladen bis zur exakten Stelle)
