@@ -41,7 +41,7 @@ const c = [];
 c.push(new Paragraph({ spacing: { before: 2400, after: 200 }, alignment: AlignmentType.CENTER, children: [new TextRun({ text: 'PowerIPTV', bold: true, size: 64, color: '1E3A5F' })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 600 }, children: [new TextRun({ text: 'Bedienungsanleitung', size: 40, color: CYAN })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [t('Für Handy, Tablet, Fire TV und Android TV')] }));
-c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.263 · Dezember 2026', color: '666666' })] }));
+c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new TextRun({ text: 'Stand: Version 1.1.264 · Dezember 2026', color: '666666' })] }));
 c.push(new Paragraph({ children: [new PageBreak()] }));
 c.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [t('Inhalt')] }));
 c.push(new TableOfContents('Inhalt', { hyperlink: true, headingStyleRange: '1-2' }));
@@ -99,7 +99,7 @@ c.push(p('Siehe Kapitel 15 – Installation über den Entwicklermodus des Fernse
 
 // 3
 c.push(h1('3. Erste Einrichtung'));
-c.push(tip('Serienseite: Oben stehen Cover, Titel, FSK, Genre, Erscheinungsjahr, Bewertung, Anzahl der Staffeln, Darsteller und die Beschreibung, darunter die Staffeln und Folgen. Am Fernseher bleibt dieser Kopf beim Öffnen sichtbar; die zuletzt gesehene Folge ist trotzdem gleich angewählt.'));
+c.push(tip('Serienseite: Oben stehen Cover, Titel, FSK, Genre, Erscheinungsjahr, Bewertung, Anzahl der Staffeln, Darsteller und die Beschreibung, darunter die Staffeln und Folgen. Am Fernseher ist beim Öffnen die zuletzt gesehene Folge angewählt; mit Pfeil hoch bis zum Knopf „Zu Liste hinzufügen“ springt die Seite ganz nach oben, sodass Titelbild und alle Infos vollständig zu sehen sind.'));
 c.push(tip('Hintergrundbild auf der Film-/Serienseite (Tablet, Fernseher, PC): Liefert der Anbieter kein eigenes Hintergrundbild, nimmt PowerIPTV bei Serien ein Szenenbild der ersten Folge, sonst das Cover – so hat jede Seite ein Bild im Hintergrund.'));
 c.push(tip('Start-Animation „Lichtsprung“: Beim Öffnen rasen Lichtstreifen heran, das PowerIPTV-Logo erscheint mit einem sanften Streicher-Klang („Kinosaal“), fliegt dann auf dich zu und gibt die Startseite frei – gut 3½ Sekunden, gleich auf Handy, Fernseher, Fire TV, Samsung, Windows und iPhone. Eine Taste, ein Klick oder ein Tipp überspringt sie. Den Klang schaltest du unter Einstellungen → System → „Start-Klang“ ab (iPhone: Stummschalter).'));
 c.push(step('App öffnen → „Profil hinzufügen“.', 'n3'));

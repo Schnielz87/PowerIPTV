@@ -63,6 +63,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -517,6 +518,7 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                 // Fernbedienung: beim Oeffnen gleich die zuletzt gesehene Folge anwaehlen (sonst Folge 1) – nicht den
                 // Zurueck-Pfeil. Kommt man aus dem Player zurueck, stellt die Fokus-Erinnerung die letzte Auswahl her.
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                val topScope = androidx.compose.runtime.rememberCoroutineScope()
                 val epFocus = remember { FocusRequester() }
                 val lastUrl = container.resume.lastEpisode(item.key)?.first
                 val targetIdx = episodes.indexOfFirst { source.episodeUrl(it) == lastUrl }.takeIf { it >= 0 } ?: 0
@@ -554,7 +556,12 @@ fun SeriesDetailScreen(container: AppContainer, onBack: () -> Unit) {
                                 i.cast?.takeIf { it.isNotBlank() }?.let { c -> "Darsteller: " + c.split(",").map { it.trim() }.filter { it.isNotEmpty() }.take(4).joinToString(", ") },
                             ),
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            // Fernbedienung: Wer bis zum Listen-Knopf hochgeht, sieht den ganzen Kopf (Titelbild, Infos) –
+                            // sonst wuerde nur so weit gescrollt, dass der Knopf sichtbar ist, und das Bild bliebe abgeschnitten
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.onFocusChanged { f -> if (f.hasFocus) topScope.launch { runCatching { listState.animateScrollToItem(0) } } },
+                            ) {
                                 AddToListButton(container, item)
                                 val n = listsOf(container, item).size
                                 Text(if (n == 0) "Zu Liste hinzufügen" else if (n == 1) "In 1 Liste" else "In $n Listen", style = MaterialTheme.typography.bodySmall)
