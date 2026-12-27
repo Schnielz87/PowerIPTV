@@ -296,7 +296,7 @@ fun HomeScreen(
                     Triple("Benutzer wechseln", Icons.Filled.People, onSwitchProfile),
                     Triple("Einstellungen", Icons.Filled.Settings, onSettings),
                     // Kostenloser Sender von Pluto TV, direkt im Player
-                    Triple("DAZN Darts (Pluto TV)", Icons.Filled.Adjust, { openPluto(context, container, com.poweriptv.app.free.PlutoTv.DAZN_DARTS) }),
+                    Triple("DAZN Darts", Icons.Filled.Adjust, { openPluto(context, container, com.poweriptv.app.free.PlutoTv.DAZN_DARTS) }),
                     Triple(if (updateAvailable != null) "Update verfügbar!" else "Update", Icons.Filled.SystemUpdate, onUpdate)
                         .takeIf { com.poweriptv.app.BuildConfigInfo.SELF_UPDATE },
                 )

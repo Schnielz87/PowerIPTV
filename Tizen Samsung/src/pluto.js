@@ -1,6 +1,6 @@
 // Kostenlose Sender von Pluto TV (ohne Anmeldung): Sitzung holen und daraus die HLS-Adresse bauen.
 // Keine offizielle Schnittstelle fuer fremde Apps – Pluto kann sie jederzeit aendern.
-export const DAZN_DARTS = { id: '64b67f0424ade50008a3be17', title: 'DAZN Darts (Pluto TV)' };
+export const DAZN_DARTS = { id: '64b67f0424ade50008a3be17', title: 'DAZN Darts' };
 
 function uuid() {
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {

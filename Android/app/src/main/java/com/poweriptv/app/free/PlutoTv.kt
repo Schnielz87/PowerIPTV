@@ -18,7 +18,7 @@ object PlutoTv {
     /** Fest eingebaute Sender (Pluto-Kennung fuer Deutschland). */
     data class Channel(val id: String, val title: String)
 
-    val DAZN_DARTS = Channel("64b67f0424ade50008a3be17", "DAZN Darts (Pluto TV)")
+    val DAZN_DARTS = Channel("64b67f0424ade50008a3be17", "DAZN Darts")
 
     private val json = Json { ignoreUnknownKeys = true }
     private val clientId: String by lazy { UUID.randomUUID().toString() }

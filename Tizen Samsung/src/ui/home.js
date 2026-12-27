@@ -38,7 +38,7 @@ export default function home() {
     smallTile(ICON.fav, 'Favoriten & Listen', () => go('favorites')),
     smallTile(ICON.user, 'Benutzer wechseln', () => go('profiles')),
     smallTile(ICON.settings, 'Einstellungen', openSettings),
-    smallTile(ICON.epg, 'DAZN Darts (Pluto TV)', () => {
+    smallTile(ICON.epg, 'DAZN Darts', () => {
       toast('DAZN Darts wird geladen …');
       plutoUrl(DAZN_DARTS).then((url) => go('player', { item: { id: 'pluto:' + DAZN_DARTS.id, name: DAZN_DARTS.title, type: T.LIVE, url, mediathek: true } }))
         .catch(() => toast('Pluto TV ist gerade nicht erreichbar'));
