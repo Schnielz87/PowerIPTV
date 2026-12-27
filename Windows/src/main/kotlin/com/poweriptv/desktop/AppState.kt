@@ -302,6 +302,17 @@ class AppState(val window: WindowState) {
         playing = PlayRequest(item, file.toURI().toString(), title, subtitle = subtitle, catchup = true)
     }
 
+    /** Kostenloser Pluto-TV-Sender (z.B. DAZN Darts): Sitzung holen, dann als Live-Sender abspielen. */
+    fun playPluto(ch: com.poweriptv.app.free.PlutoTv.Channel) {
+        scope.launch {
+            val url = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { com.poweriptv.app.free.PlutoTv.streamUrl(ch) } }
+            url.onSuccess { u ->
+                val item = ContentItem("pluto:" + ch.id, ch.title, ContentType.LIVE, url = u)
+                playing = PlayRequest(item, u, ch.title)
+            }.onFailure { com.poweriptv.app.util.DiagLog.log("Pluto", "${ch.title} nicht erreichbar: ${it.message}") }
+        }
+    }
+
     /** Vergangene Sendung (Catch-up) oder laufende von Beginn an (Timeshift). */
     fun playCatchup(channel: ContentItem, title: String, url: String) {
         playing = PlayRequest(channel, url, channel.name, subtitle = "$title (Catch-up)", catchup = true)

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -301,6 +302,7 @@ private fun ToolTiles(app: AppState) {
         Tile("Benutzer wechseln", Icons.Filled.People) { app.navigate(Screen.Profiles) },
         Tile("Kindersicherung", Icons.Filled.Lock) { app.navigate(Screen.Parental) },
         Tile("Einstellungen", Icons.Filled.Settings) { app.navigate(Screen.Settings) },
+        Tile("DAZN Darts (Pluto TV)", Icons.Filled.Adjust) { app.playPluto(com.poweriptv.app.free.PlutoTv.DAZN_DARTS) },
         Tile(if (updateAvailable != null) "Update verfügbar!" else "Update", Icons.Filled.SystemUpdate) { app.updates.updateNow(); app.navigate(Screen.Update) },
     )
     androidx.compose.foundation.layout.FlowRow(

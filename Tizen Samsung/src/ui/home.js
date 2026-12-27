@@ -9,6 +9,7 @@ import { usageInfo } from '../rules';
 import { updates } from '../update';
 import { topbar, iconButton, imgDiv, ICON, itemCard } from './common';
 import { KEY } from '../keys';
+import { plutoUrl, DAZN_DARTS } from '../pluto';
 
 export default function home() {
   const accountLine = h('span.account-line');
@@ -37,6 +38,11 @@ export default function home() {
     smallTile(ICON.fav, 'Favoriten & Listen', () => go('favorites')),
     smallTile(ICON.user, 'Benutzer wechseln', () => go('profiles')),
     smallTile(ICON.settings, 'Einstellungen', openSettings),
+    smallTile(ICON.epg, 'DAZN Darts (Pluto TV)', () => {
+      toast('DAZN Darts wird geladen …');
+      plutoUrl(DAZN_DARTS).then((url) => go('player', { item: { id: 'pluto:' + DAZN_DARTS.id, name: DAZN_DARTS.title, type: T.LIVE, url, mediathek: true } }))
+        .catch(() => toast('Pluto TV ist gerade nicht erreichbar'));
+    }),
     updateTile,
   );
   const body = h('div.home-body.scroll-y.grow', null, big, rows, h('div.section-title', null, 'Mehr'), tiles);

@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.filled.Adjust
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.VideoLibrary
@@ -99,6 +100,7 @@ import com.poweriptv.app.ui.components.CastButton
 import com.poweriptv.app.ui.components.CastingBar
 import com.poweriptv.app.ui.components.VpnBadge
 import com.poweriptv.app.ui.components.startPlayback
+import kotlinx.coroutines.launch
 import com.poweriptv.app.ui.components.tvFocus
 import com.poweriptv.app.ui.components.onMenuKey
 import java.text.DateFormat
@@ -293,6 +295,8 @@ fun HomeScreen(
                     Triple("VPN & Sicherheit", Icons.Filled.Shield, onVpn).takeIf { com.poweriptv.app.BuildConfigInfo.VPN_AVAILABLE },
                     Triple("Benutzer wechseln", Icons.Filled.People, onSwitchProfile),
                     Triple("Einstellungen", Icons.Filled.Settings, onSettings),
+                    // Kostenloser Sender von Pluto TV, direkt im Player
+                    Triple("DAZN Darts (Pluto TV)", Icons.Filled.Adjust, { openPluto(context, container, com.poweriptv.app.free.PlutoTv.DAZN_DARTS) }),
                     Triple(if (updateAvailable != null) "Update verfügbar!" else "Update", Icons.Filled.SystemUpdate, onUpdate)
                         .takeIf { com.poweriptv.app.BuildConfigInfo.SELF_UPDATE },
                 )
@@ -617,5 +621,23 @@ private fun HeaderClock(compact: Boolean, modifier: Modifier = Modifier) {
         // ohne die breite Zeichen-Sperrung von labelSmall ("S o . ,  2 2 . 1 1 .")
         Text(date, maxLines = 1, color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall.copy(letterSpacing = 0.sp, fontSize = if (compact) 12.sp else 13.sp, lineHeight = 15.sp))
+    }
+}
+
+
+/** Pluto-TV-Sender abspielen: Sitzung holen (Netz, im Hintergrund), dann im Standard-Player als Live-Sender. */
+private fun openPluto(context: android.content.Context, container: com.poweriptv.app.AppContainer, ch: com.poweriptv.app.free.PlutoTv.Channel) {
+    android.widget.Toast.makeText(context, "${ch.title} wird geladen …", android.widget.Toast.LENGTH_SHORT).show()
+    container.scope.launch {
+        val url = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.poweriptv.app.free.PlutoTv.streamUrl(ch) } }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+            url.onSuccess { u ->
+                com.poweriptv.app.util.DiagLog.log("Pluto", "Starte ${ch.title}")
+                startPlayback(context, container, listOf(com.poweriptv.app.PlayEntry(ch.title, u, null, live = true)), 0, askResume = false)
+            }.onFailure { e ->
+                com.poweriptv.app.util.DiagLog.log("Pluto", "${ch.title} nicht erreichbar: ${e.message}")
+                android.widget.Toast.makeText(context, "Pluto TV ist gerade nicht erreichbar", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
     }
 }

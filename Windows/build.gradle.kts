@@ -55,6 +55,7 @@ sourceSets {
                 "com/poweriptv/app/link/PortivaLink.kt",
                 "com/poweriptv/app/link/SyncCore.kt",
                 "com/poweriptv/app/player/StreamRules.kt",
+                "com/poweriptv/app/free/PlutoTv.kt",
             )
         }
     }
